@@ -1,5 +1,5 @@
-const CACHE='kafa-hizasi-v1';
-const ASSETS=['./','index.html','style.css?v=1','app.js?v=1','guides.js?v=1','manifest.webmanifest','icon-192.png','icon-512.png'];
+const CACHE='kafa-hizasi-v2';
+const ASSETS=['./','index.html','style.css?v=1','app.js?v=2','guides.js?v=1','manifest.webmanifest','icon-192.png','icon-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==CACHE).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET')return;const u=new URL(r.url);

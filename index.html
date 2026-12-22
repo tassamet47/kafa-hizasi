@@ -124,6 +124,7 @@
       </label>
       <p class="note">Oyunda hangi vurgu rengini kullanıyorsan onu seç, gözün aynı renge alışsın.</p>
       <label>Ses seviyesi <output id="vVv"></output><input type="range" id="vV" min="0" max="1" step="0.05"></label>
+      <button class="btn sm" id="sndTest" style="margin-top:10px">🎧 3D ses testi</button> <span class="muted" id="sndOut">Kulaklıkla dinle: ayak sesi etrafında 8 yönden döner.</span>
       <label>Grafik kalitesi<select id="gQ"><option value="1">Yüksek</option><option value="0.75">Orta</option><option value="0.5">Düşük (daha çok FPS)</option></select></label>
       <p class="note">Görüş açısı Valorant'taki gibi yatayda 103°. Hassasiyet katsayısı da oyundakiyle aynı (her fare adımı = sens × 0,07°).</p>
       <button class="btn ghost" id="resetAll">Tüm ilerlemeyi sıfırla</button>
@@ -164,7 +165,7 @@
   <div id="ov"></div>
 </div>
 
-<script type="module" src="app.js?v=1"></script>
+<script type="module" src="app.js?v=2"></script>
 <script>/* Ziyaret sayacı: Her Gün 1 Proje ana sayfasındaki "En çok ziyaret edilenler" için. Cihaz başına günde 1 kez sayılır. */(function(){try{var k='kafa-hizasi',d=new Date().toISOString().slice(0,10),m='hg1v:'+k;if(localStorage.getItem(m)===d)return;localStorage.setItem(m,d);fetch('https://abacus.jasoncameron.dev/hit/hergun1proje/'+k,{keepalive:true}).catch(function(){})}catch(e){}})();</script>
 <!-- HG1X:start — ortak blok: ana site kartı, parlayan destek butonları, telefona kur, paylaşım paneli (tüm sitelerde aynı) -->
 <style id="hg1x-css">
