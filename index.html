@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Kafa Hizası · Valorant için aim okulu</title>
+<meta name="description" content="Valorant hassasiyetinle birebir çalışan aim antrenmanı: gerilim bırakma flick, kafa takibi, switching, açı tutma, crosshair placement, dur-vur hareketi. Her senaryonun ne işe yaradığı adım adım anlatılıyor.">
+<meta name="theme-color" content="#0A0E13">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta property="og:title" content="Kafa Hizası · Valorant için aim okulu">
+<meta property="og:description" content="Her gün 10 dakika: flick, takip, switching, açı tutma, hareket. Valorant sensinle birebir.">
+<meta property="og:image" content="https://tassamet47.github.io/kafa-hizasi/og-image.png">
+<meta property="og:url" content="https://tassamet47.github.io/kafa-hizasi/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://tassamet47.github.io/kafa-hizasi/og-image.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=1">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
+</head>
+<body>
+<style>#hgi{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:#0A0E13;cursor:pointer;transition:opacity .6s;overflow:hidden}#hgi.out{opacity:0}#hgi .x{position:absolute;left:50%;top:46%;width:0;height:0}#hgi .x i{position:absolute;background:#C8FF3A;box-shadow:0 0 14px #C8FF3A;transition:transform 1s cubic-bezier(.2,.9,.2,1)}#hgi .x i:nth-child(1),#hgi .x i:nth-child(2){width:46px;height:4px;top:-2px}#hgi .x i:nth-child(3),#hgi .x i:nth-child(4){width:4px;height:46px;left:-2px}#hgi .x i:nth-child(1){left:-260px}#hgi .x i:nth-child(2){left:214px}#hgi .x i:nth-child(3){top:-260px}#hgi .x i:nth-child(4){top:214px}#hgi.go .x i:nth-child(1){transform:translateX(210px)}#hgi.go .x i:nth-child(2){transform:translateX(-210px)}#hgi.go .x i:nth-child(3){transform:translateY(210px)}#hgi.go .x i:nth-child(4){transform:translateY(-210px)}#hgi .ln{position:absolute;left:0;right:0;top:46%;height:2px;background:linear-gradient(90deg,transparent,rgba(200,255,58,.8),transparent);transform:scaleX(0);transition:transform .9s .9s}#hgi.go .ln{transform:scaleX(1)}#hgi .t{position:absolute;left:0;right:0;top:calc(46% + 70px);text-align:center;font:700 clamp(30px,9vw,58px)/1 'Chakra Petch',sans-serif;letter-spacing:.06em;color:#fff;opacity:0;transform:translateY(10px);transition:.6s 1.3s}#hgi .t small{display:block;margin-top:12px;font:600 12px Rubik,sans-serif;letter-spacing:.32em;color:#8B98A8}#hgi.go .t{opacity:1;transform:none}#hgi .h{position:absolute;left:50%;top:46%;width:22px;height:22px;margin:-11px;border-radius:50%;background:#FF4B4B;opacity:0;transition:opacity .2s 1.05s,transform .5s 1.05s}#hgi.go .h{opacity:1;transform:scale(1.6)}@media(prefers-reduced-motion:reduce){#hgi{display:none!important}}</style>
+<div id="hgi" aria-hidden="true"><div class="ln"></div><div class="h"></div><div class="x"><i></i><i></i><i></i><i></i></div><div class="t">KAFA HİZASI<small>AIM OKULU · GÜN 16</small></div></div>
+<script>(function(){var o=document.getElementById('hgi');if(!o)return;if(matchMedia('(prefers-reduced-motion: reduce)').matches){o.remove();return}var d=0;function x(){if(d)return;d=1;o.classList.add('out');setTimeout(function(){o.remove()},600)}o.addEventListener('click',x);setTimeout(function(){o.classList.add('go')},120);setTimeout(x,3300)})();</script>
+
+<div id="app">
+<header class="top">
+  <div class="brand"><img src="icon-192.png" alt=""><b>Kafa Hizası</b><span class="pill">Gün 16</span></div>
+  <nav id="nav">
+    <button data-v="home" class="on">Ana sayfa</button>
+    <button data-v="list">Senaryolar</button>
+    <button data-v="set">Ayarlar</button>
+    <button data-v="info">Temel kurallar</button>
+  </nav>
+</header>
+
+<div class="mob" id="mobNote">📱 Antrenmanlar fare ve klavye ister, bilgisayardan aç. Rehberleri telefondan okuyabilirsin.</div>
+
+<!-- ANA SAYFA -->
+<main class="view on" id="v-home">
+  <section class="hero">
+    <div class="hx"><span class="kick">VALORANT SENSİNLE BİREBİR</span>
+      <h1>Doğru tekniği<br><em>alışkanlık</em> yap.</h1>
+      <p>Flick'i nasıl durduracağını, takipte kolunu neden kasmaman gerektiğini, açı tutarken nişangahı nereye koyacağını anlatan bir video izlersin, ama ertesi gün yine eski alışkanlığınla oynarsın. Burada her tekniğin kendi senaryosu var, her senaryonun da adım adım rehberi.</p>
+      <div class="sensline" id="sensLine"></div>
+    </div>
+    <div class="daily" id="dailyCard"></div>
+  </section>
+
+  <section>
+    <div class="sh2"><h2>Aim profilin</h2><span class="muted">Her bölgedeki son skorlarına göre. Zayıf olana odaklan: bacak gününü atlayan sporcu olma.</span></div>
+    <div class="prof" id="profile"></div>
+  </section>
+
+  <section>
+    <div class="sh2"><h2>Senaryolar</h2><button class="lnk" data-go="list">Tümünü gör ›</button></div>
+    <div class="cards" id="homeCards"></div>
+  </section>
+</main>
+
+<!-- SENARYOLAR -->
+<main class="view" id="v-list">
+  <div class="sh2"><h2>Tüm senaryolar</h2><span class="muted">Her biri kanalda anlatılan tek bir tekniği çalıştırır. Önce rehberi oku, sonra başla.</span></div>
+  <div class="chips" id="chips"></div>
+  <div class="cards" id="allCards"></div>
+</main>
+
+<!-- AYARLAR -->
+<main class="view" id="v-set">
+  <div class="sh2"><h2>Ayarlar</h2><span class="muted">Valorant'taki değerlerini aynen gir. Dönüş hızı oyundakiyle aynı olur.</span></div>
+  <div class="setgrid">
+    <div class="box">
+      <h3>Hassasiyet</h3>
+      <div class="row2">
+        <label>Fare DPI<input type="number" id="sDpi" min="100" max="32000" step="50"></label>
+        <label>Valorant hassasiyeti<input type="number" id="sSens" min="0.01" max="10" step="0.001"></label>
+      </div>
+      <div class="dpiq" id="dpiQuick"></div>
+      <div class="readout">
+        <div><b id="oEdpi">–</b><span>eDPI</span></div>
+        <div><b id="oCm">–</b><span>cm / 360°</span></div>
+        <div><b id="oIn">–</b><span>inç / 360°</span></div>
+      </div>
+      <div class="gauge"><div class="gbar"><i class="gz"></i><i class="gok"></i><b id="gNeedle"></b></div><div class="glab"><span>yavaş</span><span>önerilen aralık</span><span>hızlı</span></div></div>
+      <p class="note" id="sensAdvice"></p>
+      <label class="chk"><input type="checkbox" id="sRaw"> Ham fare girdisi (Windows hızlandırmasını atla, Valorant gibi)</label>
+    </div>
+
+    <div class="box">
+      <h3>Başka oyundan çevir</h3>
+      <div class="row2">
+        <label>Oyun<select id="cGame"><option value="0.022">CS2 / CS:GO</option><option value="0.022">Apex Legends</option><option value="0.0066">Overwatch 2</option><option value="0.07">Valorant (başka DPI)</option></select></label>
+        <label>O oyundaki sens<input type="number" id="cSens" step="0.01" value="1"></label>
+      </div>
+      <div class="row2">
+        <label>O oyundaki DPI<input type="number" id="cDpi" step="50" value="800"></label>
+        <label>Senin DPI'ın<input type="number" id="cDpi2" step="50" disabled></label>
+      </div>
+      <div class="convout">Valorant karşılığı: <b id="cOut">–</b> <button class="btn sm" id="cApply">Uygula</button></div>
+      <h3 style="margin-top:18px">Sens karşılaştırma testi</h3>
+      <p class="note">Kafa takibini üç farklı hassasiyetle (senin sensin, 0,02 eksiği, 0,02 fazlası) 25'er saniye oynarsın. Hangisinin hangisi olduğunu bilmezsin. Kısa kalıyorsan sens artırılır, titriyor ya da hedefi geçiyorsan azaltılır. Maçta adam vuramadın diye sens değiştirme. Değiştireceksen bir amacın olsun.</p>
+      <button class="btn" id="sensTest">🎯 Testi başlat (~2 dk)</button>
+    </div>
+
+    <div class="box">
+      <h3>Nişangah</h3>
+      <div class="xhwrap"><canvas id="xhPrev" width="220" height="140"></canvas></div>
+      <div class="row2">
+        <label>Renk<input type="color" id="xC"></label>
+        <label>Kenar çizgisi<select id="xO"><option value="1">Açık</option><option value="0">Kapalı</option></select></label>
+      </div>
+      <label>Çizgi uzunluğu <output id="xLv"></output><input type="range" id="xL" min="0" max="12" step="1"></label>
+      <label>Kalınlık <output id="xTv"></output><input type="range" id="xT" min="1" max="6" step="1"></label>
+      <label>Merkez boşluğu <output id="xGv"></output><input type="range" id="xG" min="0" max="12" step="1"></label>
+      <label class="chk"><input type="checkbox" id="xD"> Merkez nokta</label>
+    </div>
+
+    <div class="box">
+      <h3>Görünüm ve ses</h3>
+      <label>Düşman vurgu rengi
+        <div class="seg" id="enemySeg"><button data-c="#ff4141" style="--c:#ff4141">Kırmızı</button><button data-c="#ffe94d" style="--c:#ffe94d">Sarı</button><button data-c="#c45bff" style="--c:#c45bff">Mor</button></div>
+      </label>
+      <p class="note">Oyunda hangi vurgu rengini kullanıyorsan onu seç, gözün aynı renge alışsın.</p>
+      <label>Ses seviyesi <output id="vVv"></output><input type="range" id="vV" min="0" max="1" step="0.05"></label>
+      <label>Grafik kalitesi<select id="gQ"><option value="1">Yüksek</option><option value="0.75">Orta</option><option value="0.5">Düşük (daha çok FPS)</option></select></label>
+      <p class="note">Görüş açısı Valorant'taki gibi yatayda 103°. Hassasiyet katsayısı da oyundakiyle aynı (her fare adımı = sens × 0,07°).</p>
+      <button class="btn ghost" id="resetAll">Tüm ilerlemeyi sıfırla</button>
+    </div>
+  </div>
+</main>
+
+<!-- BİLGİ -->
+<main class="view" id="v-info">
+  <div class="sh2"><h2>Temel kurallar</h2><span class="muted">Kanalda tekrar tekrar anlatılan, senaryoların arkasındaki mantık.</span></div>
+  <div class="rules" id="rules"></div>
+</main>
+
+<footer class="foot">
+  <p>Senaryolar, YouTube'daki <a href="https://www.youtube.com/@dashvlrr" target="_blank" rel="noopener">dashvlrr</a> kanalında anlatılan aim ve hareket tekniklerinden derlendi. Her rehberin altında ilgili videonun bağlantısı var. Bu site kanal ya da Riot Games ile resmi olarak bağlantılı değildir. Valorant, Riot Games'in ticari markasıdır.</p>
+  <div data-hg1-install></div>
+  <a class="btn" href="https://www.shopier.com/TheGELISIM/54128400" target="_blank" rel="noopener">☕ Bir kahve ısmarla</a>
+  <div data-hg1-hub></div>
+</footer>
+</div>
+
+<!-- SENARYO DETAY -->
+<div class="sheet" id="detail"><div class="sh" id="detailBody"></div></div>
+
+<!-- OYUN -->
+<div id="game">
+  <canvas id="gl"></canvas>
+  <canvas id="xh"></canvas>
+  <div id="hit"></div>
+  <div class="hud">
+    <div class="hl"><b id="hName"></b><span id="hLvl"></span></div>
+    <div class="hc"><b id="hTime">0:00</b></div>
+    <div class="hr"><span id="hStat"></span><b id="hScore">0</b></div>
+  </div>
+  <div id="cue"></div>
+  <div id="toast"></div>
+  <div id="react"></div>
+  <div id="ov"></div>
+</div>
+
+<script type="module" src="app.js?v=1"></script>
+<script>/* Ziyaret sayacı: Her Gün 1 Proje ana sayfasındaki "En çok ziyaret edilenler" için. Cihaz başına günde 1 kez sayılır. */(function(){try{var k='kafa-hizasi',d=new Date().toISOString().slice(0,10),m='hg1v:'+k;if(localStorage.getItem(m)===d)return;localStorage.setItem(m,d);fetch('https://abacus.jasoncameron.dev/hit/hergun1proje/'+k,{keepalive:true}).catch(function(){})}catch(e){}})();</script>
+<!-- HG1X:start — ortak blok: ana site kartı, parlayan destek butonları, telefona kur, paylaşım paneli (tüm sitelerde aynı) -->
+<style id="hg1x-css">
+a[href*="shopier.com"]{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(135deg,#FFE27A 0%,#FFC53D 45%,#FF9F2E 100%)!important;color:#2B1700!important;-webkit-text-fill-color:#2B1700;font-weight:800!important;text-decoration:none!important;text-shadow:none!important;border-color:transparent!important;animation:hg1x-glow 2.4s ease-in-out infinite!important;transition:transform .15s}
+a[href*="shopier.com"] svg{color:#2B1700!important;stroke:#2B1700}
+a[href*="shopier.com"]::after{content:"";position:absolute;top:-20%;bottom:-20%;left:-60%;width:45%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.85),transparent);transform:skewX(-18deg);animation:hg1x-shine 3.2s ease-in-out infinite;pointer-events:none;z-index:2}
+a[href*="shopier.com"]:active{transform:scale(.96)}
+a[href*="shopier.com"].hg1x-bare{display:inline-flex;align-items:center;gap:.35em;padding:.55em 1.1em;border-radius:999px;margin-top:8px}
+@keyframes hg1x-glow{0%,100%{box-shadow:0 0 0 0 rgba(255,184,40,.65),0 4px 14px -4px rgba(255,140,0,.8)}50%{box-shadow:0 0 0 7px rgba(255,184,40,0),0 4px 22px -2px rgba(255,170,0,.95)}}
+@keyframes hg1x-shine{0%,55%{left:-60%}85%,100%{left:130%}}
+.hg1x-hub{display:flex;align-items:center;gap:12px;box-sizing:border-box;width:calc(100% - 4px);max-width:520px;margin:18px auto;padding:13px 14px;border-radius:18px;text-decoration:none!important;text-align:left;color:#FFF6DD;background:radial-gradient(120% 140% at 0% 0%,#2C2163 0%,#141034 55%,#0D0A1F 100%);border:1.5px solid rgba(255,197,61,.55);box-shadow:0 8px 26px -10px rgba(13,10,31,.75),inset 0 0 0 1px rgba(255,255,255,.04);font-family:inherit;line-height:1.25;-webkit-tap-highlight-color:transparent;transition:transform .15s}
+.hg1x-hub:active{transform:scale(.98)}
+.hg1x-hub span{display:block;margin:0;padding:0;background:none;border:0;box-shadow:none;text-transform:none;letter-spacing:normal;font-family:inherit}
+.hg1x-hub img{width:46px;height:46px;flex:0 0 46px;border-radius:12px;object-fit:cover;background:#0D0A1F}
+.hg1x-hub .hg1x-t{flex:1;min-width:0;display:flex!important;flex-direction:column;gap:3px}
+.hg1x-hub .hg1x-b{font-size:15px;font-weight:800;color:#FFC53D;letter-spacing:-.01em}
+.hg1x-hub .hg1x-s{font-size:12.5px;font-weight:500;color:rgba(255,246,221,.78)}
+.hg1x-hub .hg1x-ar{flex:0 0 34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#FFC53D!important;color:#0D0A1F;font-size:18px;font-weight:900;animation:hg1x-nudge 1.8s ease-in-out infinite}
+@keyframes hg1x-nudge{0%,100%{transform:translateX(0)}50%{transform:translateX(4px)}}
+@media (prefers-reduced-motion:reduce){a[href*="shopier.com"],a[href*="shopier.com"]::after,.hg1x-hub .hg1x-ar{animation:none!important}a[href*="shopier.com"]{box-shadow:0 0 0 3px rgba(255,197,61,.35),0 4px 18px -4px rgba(255,150,0,.9)}}
+.hg1x-inst{display:inline-flex;align-items:center;justify-content:center;gap:8px;box-sizing:border-box;padding:11px 18px;border-radius:999px;border:1.5px solid rgba(255,197,61,.7);background:#141034;color:#FFF6DD;font-weight:800;font-size:14.5px;line-height:1.1;font-family:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;box-shadow:0 6px 18px -8px rgba(13,10,31,.8)}
+.hg1x-inst:active{transform:scale(.96)}
+.hg1x-inst-wrap{display:flex;justify-content:center;margin:12px auto}
+.hg1x-inst-wrap[hidden]{display:none!important}
+.hg1x-sh{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:flex-end;justify-content:center;background:rgba(6,4,16,.62);opacity:0;pointer-events:none;transition:opacity .2s;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+.hg1x-sh.on{opacity:1;pointer-events:auto}
+.hg1x-sh *{box-sizing:border-box}
+.hg1x-box{width:100%;max-width:480px;max-height:92vh;overflow:auto;background:#141034;color:#FFF6DD;border-radius:22px 22px 0 0;padding:16px 16px calc(18px + env(safe-area-inset-bottom));border:1px solid rgba(255,197,61,.35);border-bottom:0;transform:translateY(24px);transition:transform .22s;text-align:left}
+.hg1x-sh.on .hg1x-box{transform:none}
+@media (min-width:640px){.hg1x-sh{align-items:center}.hg1x-box{border-radius:22px;border-bottom:1px solid rgba(255,197,61,.35)}}
+.hg1x-hd{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px}
+.hg1x-hd b{font-size:19px;font-weight:800;color:#FFC53D}
+.hg1x-x{width:36px;height:36px;border-radius:50%;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#FFF6DD;font-size:20px;line-height:1;cursor:pointer}
+.hg1x-pv{display:flex;justify-content:center;align-items:center;min-height:90px;margin:0 0 12px;border-radius:14px;background:rgba(0,0,0,.25);overflow:hidden}
+.hg1x-pv img,.hg1x-pv video{display:block;max-width:100%;max-height:38vh;border-radius:12px}
+.hg1x-pv span{font-size:13px;opacity:.7;padding:20px}
+.hg1x-main{width:100%;display:flex;align-items:center;justify-content:center;gap:9px;padding:15px 16px;border:0;border-radius:16px;background:linear-gradient(135deg,#FFE27A,#FFC53D 50%,#FF9F2E);color:#2B1700;font-weight:800;font-size:16.5px;line-height:1.15;font-family:inherit;cursor:pointer;box-shadow:0 8px 22px -8px rgba(255,160,0,.8)}
+.hg1x-main svg{width:24px;height:24px;flex:none}
+.hg1x-main>span{display:block;text-align:left}
+.hg1x-main small{display:block;font-weight:600;font-size:12px;opacity:.75;margin-top:3px}
+.hg1x-main:disabled{opacity:.6}
+.hg1x-net{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 6px;margin:16px 0 6px}
+.hg1x-net button{display:flex;flex-direction:column;align-items:center;gap:6px;border:0;background:none;color:#FFF6DD;font-weight:600;font-size:12px;line-height:1.1;font-family:inherit;cursor:pointer;padding:0;min-width:0}
+.hg1x-net i{width:50px;height:50px;border-radius:16px;display:grid;place-items:center;color:#fff}
+.hg1x-net svg{width:25px;height:25px}
+.hg1x-tip{font-size:13px;line-height:1.45;color:rgba(255,246,221,.85);background:rgba(255,197,61,.1);border:1px solid rgba(255,197,61,.3);border-radius:12px;padding:10px 12px;margin:10px 0 0}
+.hg1x-tip[hidden]{display:none}
+.hg1x-ol{margin:4px 0 14px;padding-left:22px;line-height:1.6;font-size:15px}
+.hg1x-ol b{color:#FFC53D}
+.hg1x-p{font-size:14.5px;line-height:1.5;opacity:.88;margin:0 0 12px}
+.hg1x-toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2147483001;background:#0D0A1F;color:#FFF6DD;border:1px solid rgba(255,197,61,.5);padding:10px 16px;border-radius:999px;font:700 14px system-ui,sans-serif;max-width:90vw;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+</style>
+<script>
+(function(){
+  var HUB='<a class="hg1x-hub" href="https://tassamet47.github.io/hergun1proje/" target="_blank" rel="noopener"><img src="https://tassamet47.github.io/hergun1proje/logo.webp" alt="" width="46" height="46" loading="lazy"><span class="hg1x-t"><span class="hg1x-b">Daha fazla eğlenceli ve eğitici site</span><span class="hg1x-s">Her Gün 1 Proje\'nin tüm sitelerine buradan ulaşabilirsin</span></span><span class="hg1x-ar" aria-hidden="true">→</span></a>';
+  /* ---- telefona kur ---- */
+  var IE=null, isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  function standalone(){return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}
+  addEventListener('beforeinstallprompt',function(e){e.preventDefault();IE=e});
+  addEventListener('appinstalled',function(){IE=null;toast('Telefonuna kuruldu 🎉');instVis()});
+  function instVis(){document.querySelectorAll('[data-hg1-install]').forEach(function(w){w.hidden=standalone()})}
+  var INST='<button type="button" class="hg1x-inst" data-hg1x-act="install">📲 <span>Telefona kur</span></button>';
+  function install(){
+    if(IE){var e=IE;IE=null;e.prompt();e.userChoice.then(function(r){if(r.outcome!=='accepted')IE=e;instVis()});return}
+    var steps=isIOS?'<ol class="hg1x-ol"><li>Bu sayfayı <b>Safari</b>\'de aç.</li><li>Alttaki <b>Paylaş</b> (kare ve yukarı ok) simgesine dokun.</li><li>Listeden <b>Ana Ekrana Ekle</b>\'yi seç.</li><li>Sağ üstteki <b>Ekle</b>\'ye dokun.</li></ol>'
+      :'<ol class="hg1x-ol"><li>Bu sayfayı <b>Chrome</b>\'da aç.</li><li>Sağ üstteki <b>⋮</b> menüsüne dokun.</li><li><b>Uygulamayı yükle</b> ya da <b>Ana ekrana ekle</b>\'yi seç.</li><li><b>Yükle</b>\'ye dokun.</li></ol>';
+    sheet('<div class="hg1x-hd"><b>Telefona kur</b><button class="hg1x-x" data-hg1x-act="close" aria-label="Kapat">×</button></div><p class="hg1x-p">Ana ekranına ekle; uygulama gibi tek dokunuşla aç, internet olmadan da çalışsın. Ücretsiz, üyelik yok.</p>'+steps+'<button class="hg1x-main" data-hg1x-act="close">Tamam</button>');
+  }
+
+  /* ---- paylaşım paneli: HG1X.share({title,text,url,image,file,heading}) ---- */
+  var IC={
+    share:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v13M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg>',
+    wa:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.5-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2.1 1-2.4c.3-.3.6-.3.8-.3h.6c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.3 0 .5l-.4.6-.4.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.6-.1l2 .9c.3.2.5.2.5.3.1.1.1.6-.1 1.1z"/></svg>',
+    ig:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.4" cy="6.6" r="1.1" fill="currentColor" stroke="none"/></svg>',
+    tt:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M16.6 2h-3.3v13.4a2.9 2.9 0 1 1-2.9-2.9c.3 0 .6 0 .9.1V9.2a6.3 6.3 0 1 0 5.3 6.2V8.6a7.6 7.6 0 0 0 4.4 1.4V6.7a4.4 4.4 0 0 1-4.4-4.4z"/></svg>',
+    fb:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.5 22v-8.2h2.8l.4-3.2h-3.2V8.5c0-.9.3-1.6 1.6-1.6h1.7V4.1c-.3 0-1.3-.1-2.5-.1-2.5 0-4.2 1.5-4.2 4.3v2.4H7.3v3.2h2.8V22h3.4z"/></svg>',
+    x:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.8 3h3.1l-6.8 7.8L22 21h-6.2l-4.9-6.4L5.3 21H2.2l7.3-8.3L2 3h6.4l4.4 5.8L17.8 3zm-1.1 16.2h1.7L7.4 4.7H5.6l11.1 14.5z"/></svg>',
+    tg:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M21.5 3.6 2.9 10.8c-1.3.5-1.2 1.2-.2 1.5l4.8 1.5 1.8 5.6c.2.6.4.8.9.8.4 0 .6-.2.9-.4l2.3-2.2 4.8 3.5c.9.5 1.5.2 1.7-.8l3.1-14.7c.3-1.3-.5-1.9-1.4-1.5zM8.4 13.3l9.4-5.9c.5-.3.9-.1.5.2l-7.9 7.2-.3 3.3-1.7-4.8z"/></svg>',
+    link:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M10 14a5 5 0 0 0 7.1 0l3-3a5 5 0 0 0-7.1-7.1l-1.2 1.2"/><path d="M14 10a5 5 0 0 0-7.1 0l-3 3a5 5 0 0 0 7.1 7.1l1.2-1.2"/></svg>',
+    dl:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>'
+  };
+  var root=null, D=null, F=null, tok=0;
+  function mount(){if(root)return;root=document.createElement('div');root.className='hg1x-sh';root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.innerHTML='<div class="hg1x-box"></div>';document.body.appendChild(root);
+    root.addEventListener('click',function(e){if(e.target===root)close()});document.addEventListener('keydown',function(e){if(e.key==='Escape'&&root.classList.contains('on'))close()})}
+  function sheet(html){mount();root.firstChild.innerHTML=html;root.classList.add('on');root.firstChild.scrollTop=0}
+  function close(){tok++;if(root)root.classList.remove('on')}
+  function toast(m){var n=document.createElement('div');n.className='hg1x-toast';n.textContent=m;document.body.appendChild(n);setTimeout(function(){n.remove()},2600)}
+  function canFiles(f){try{return !!(f&&navigator.canShare&&navigator.canShare({files:[f]}))}catch(e){return false}}
+  function full(){return (D.text?D.text+' ':'')+D.url}
+  function copyTxt(t,msg){var ok=function(){toast(msg||'Kopyalandı ✓')};if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(ok,fb);else fb();
+    function fb(){var a=document.createElement('textarea');a.value=t;a.style.position='fixed';a.style.opacity='0';document.body.appendChild(a);a.select();try{document.execCommand('copy');ok()}catch(e){toast('Kopyalanamadı')}a.remove()}}
+  function download(){if(!F)return;var a=document.createElement('a');a.href=URL.createObjectURL(F);a.download=F.name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href)},5000)}
+  function tip(h){var t=root.querySelector('.hg1x-tip');t.innerHTML=h;t.hidden=false}
+  function open(u){window.open(u,'_blank','noopener')}
+  function act(a){
+    if(a==='close')return close();
+    if(a==='install')return install();
+    if(!D)return;
+    var eu=encodeURIComponent(D.url), et=encodeURIComponent(D.text||''), ef=encodeURIComponent(full());
+    if(a==='native'){
+      if(canFiles(F))return navigator.share({files:[F],title:D.title,text:full()}).catch(function(e){if(e&&e.name!=='AbortError')navigator.share({title:D.title,text:D.text,url:D.url}).catch(function(){})});
+      if(navigator.share)return navigator.share({title:D.title,text:D.text,url:D.url}).catch(function(){});
+      copyTxt(full(),'Bağlantı kopyalandı ✓');tip('Bu tarayıcıda doğrudan paylaşım yok. Metin ve bağlantı kopyalandı; istediğin uygulamaya yapıştır.');return;
+    }
+    if(a==='wa')return open('https://wa.me/?text='+ef);
+    if(a==='fb')return open('https://www.facebook.com/sharer/sharer.php?u='+eu);
+    if(a==='x')return open('https://twitter.com/intent/tweet?text='+et+'&url='+eu);
+    if(a==='tg')return open('https://t.me/share/url?url='+eu+'&text='+et);
+    if(a==='copy')return copyTxt(full(),'Bağlantı kopyalandı ✓');
+    if(a==='dl'){download();return toast('İndirildi ✓')}
+    if(a==='ig'||a==='tt'){
+      var app=a==='ig'?'Instagram':'TikTok';
+      copyTxt(full(),'Metin kopyalandı ✓');
+      if(canFiles(F)){navigator.share({files:[F]}).catch(function(){});tip('Açılan listeden <b>'+app+'</b>\'u seç. Açıklamaya yapıştırman için metin ve bağlantı panoya kopyalandı.');return}
+      if(F){download();tip((F.type.indexOf('video')===0?'Video':'Görsel')+' indirildi ve metin kopyalandı. <b>'+app+'</b>\'u aç, '+(a==='ig'?'hikâye ya da gönderi':'yeni video')+' oluştur ve galeriden seç.');return}
+      tip('Bağlantı kopyalandı. <b>'+app+'</b>'+(a==='ig'?' hikâyende <b>Bağlantı</b> çıkartmasına ya da biyografine':' videonun açıklamasına ya da biyografine')+' yapıştırabilirsin.');
+    }
+  }
+  function share(d){
+    var my=++tok;D={title:d.title||document.title,text:d.text||'',url:d.url||location.href.split('#')[0],heading:d.heading||'Paylaş'};F=null;
+    var hasMedia=!!(d.image||d.file);
+    var nets=[['wa','WhatsApp','#25D366'],['ig','Instagram','linear-gradient(45deg,#F9CE34,#EE2A7B 50%,#6228D7)'],['tt','TikTok','#000;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)'],['fb','Facebook','#1877F2'],['x','X','#000;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)'],['tg','Telegram','#26A5E4'],['copy','Kopyala','#3B3470']];
+    if(hasMedia)nets.push(['dl','İndir','#3B3470']);
+    sheet('<div class="hg1x-hd"><b>'+D.heading+'</b><button class="hg1x-x" data-hg1x-act="close" aria-label="Kapat">×</button></div>'
+      +(hasMedia?'<div class="hg1x-pv"><span>Hazırlanıyor…</span></div>':'')
+      +'<button class="hg1x-main" data-hg1x-act="native"'+(hasMedia?' disabled':'')+'>'+IC.share+'<span>Paylaş<small>Instagram, TikTok, WhatsApp ve diğerleri</small></span></button>'
+      +'<div class="hg1x-net">'+nets.map(function(n){return '<button type="button" data-hg1x-act="'+n[0]+'"><i style="background:'+n[2]+'">'+(IC[n[0]]||IC.link)+'</i>'+n[1]+'</button>'}).join('')+'</div>'
+      +'<p class="hg1x-tip" hidden></p>');
+    if(!hasMedia)return;
+    var src=d.file||d.image;
+    Promise.resolve(typeof src==='function'?src():src).then(function(b){
+      if(my!==tok||!b)return;
+      var name=d.filename||((d.title||'paylas').toLowerCase().replace(/[^a-z0-9ğüşöçı]+/gi,'-')+(b.type.indexOf('video')===0?(b.type.indexOf('mp4')>0?'.mp4':'.webm'):'.png'));
+      F=b instanceof File?b:new File([b],name,{type:b.type||'image/png'});
+      var pv=root.querySelector('.hg1x-pv'),u=URL.createObjectURL(F),el;
+      if(F.type.indexOf('video')===0){el=document.createElement('video');el.muted=true;el.loop=true;el.autoplay=true;el.playsInline=true;el.setAttribute('playsinline','')}else{el=new Image();el.alt='Paylaşılacak görsel'}
+      el.src=u;pv.innerHTML='';pv.appendChild(el);root.querySelector('.hg1x-main').disabled=false;
+    }).catch(function(){if(my===tok){var pv=root.querySelector('.hg1x-pv');if(pv)pv.innerHTML='<span>Görsel hazırlanamadı; bağlantıyı paylaşabilirsin.</span>';root.querySelector('.hg1x-main').disabled=false}});
+  }
+  document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-hg1x-act]');if(b){e.preventDefault();act(b.getAttribute('data-hg1x-act'))}});
+  window.HG1X={share:share,install:install,close:close,toast:toast};
+  function fill(){
+    document.querySelectorAll('[data-hg1-install]:not([data-done])').forEach(function(el){el.innerHTML=INST;el.classList.add('hg1x-inst-wrap');el.setAttribute('data-done','')});instVis();
+    document.querySelectorAll('[data-hg1-hub]:not([data-done])').forEach(function(el){el.innerHTML=HUB;el.setAttribute('data-done','')});
+    document.querySelectorAll('a[href*="shopier.com"]:not([data-hg1x])').forEach(function(a){
+      a.setAttribute('data-hg1x','');
+      var cs=getComputedStyle(a);
+      if(cs.display==='inline'&&parseFloat(cs.paddingLeft)<4)a.classList.add('hg1x-bare');
+    });
+  }
+  fill();
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',fill);
+  var t;new MutationObserver(function(){clearTimeout(t);t=setTimeout(fill,60)}).observe(document.documentElement,{childList:true,subtree:true});
+})();
+</script>
+<!-- HG1X:end -->
+</body>
+</html>
