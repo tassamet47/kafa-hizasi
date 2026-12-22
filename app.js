@@ -197,6 +197,8 @@ function fxUpdate(dt) { for (let i = FXL.length - 1; i >= 0; i--) { const f = FX
 
 function ball(yd, pd, dist, radD) {
   const m = new THREE.Mesh(GEO.ball, MAT.ball); const r = dist * Math.tan(radD * D2R); m.scale.setScalar(r);
+  // zeminin altına düşmesin: topun alt kenarı yerden en az 15 cm yukarıda kalsın
+  const minP = Math.asin(clamp((r + .15 - cam.position.y) / dist, -1, 1)) * R2D; if (pd < minP) pd = minP;
   m.position.copy(cam.position).addScaledVector(dirYP(yd * D2R, pd * D2R), dist); env.add(m);
   const t = { m, yaw: yd, pitch: pd, dist, rad: radD, r, born: S.t, alive: true }; m.userData = { t, part: 'ball' }; S.hits.push(m); return t;
 }
