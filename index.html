@@ -17,7 +17,7 @@
 <meta name="twitter:image" content="https://tassamet47.github.io/kafa-hizasi/og-image.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=1">
+<link rel="stylesheet" href="style.css?v=2">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
 </head>
 <body>
@@ -32,7 +32,7 @@
     <button data-v="home" class="on">Ana sayfa</button>
     <button data-v="list">Senaryolar</button>
     <button data-v="set">Ayarlar</button>
-    <button data-v="info">Temel kurallar</button>
+    <button data-v="info">Kurallar ve bilim</button>
   </nav>
 </header>
 
@@ -50,7 +50,12 @@
   </section>
 
   <section>
-    <div class="sh2"><h2>Aim profilin</h2><span class="muted">Her bölgedeki son skorlarına göre. Zayıf olana odaklan: bacak gününü atlayan sporcu olma.</span></div>
+    <div class="sh2"><h2>Tahmini rankın</h2><span class="muted">Her oyunla güncellenir. Seviyeler rank'lara karşılık gelir: Sv1 Demir rakipleri, Sv9 Radyant rakipleri.</span></div>
+    <div class="rankc" id="rankCard"></div>
+  </section>
+
+  <section>
+    <div class="sh2"><h2>Aim profilin</h2><span class="muted">Her bölgenin tahmini rank'ı. Zayıf olana odaklan: bacak gününü atlayan sporcu olma.</span></div>
     <div class="prof" id="profile"></div>
   </section>
 
@@ -86,6 +91,12 @@
       <div class="gauge"><div class="gbar"><i class="gz"></i><i class="gok"></i><b id="gNeedle"></b></div><div class="glab"><span>yavaş</span><span>önerilen aralık</span><span>hızlı</span></div></div>
       <p class="note" id="sensAdvice"></p>
       <label class="chk"><input type="checkbox" id="sRaw"> Ham fare girdisi (Windows hızlandırmasını atla, Valorant gibi)</label>
+    </div>
+
+    <div class="box">
+      <h3>Valorant rankın</h3>
+      <label>Şu anki rankın (isteğe bağlı)<select id="sRank"><option value="-1">Seçme / bilmiyorum</option><option value="0">Demir</option><option value="1">Bronz</option><option value="2">Gümüş</option><option value="3">Altın</option><option value="4">Platin</option><option value="5">Elmas</option><option value="6">Yücelik</option><option value="7">Ölümsüz</option><option value="8">Radyant</option></select></label>
+      <p class="note">Seçersen henüz oynamadığın senaryolar senin rakiplerinin seviyesinden başlar ve tahmin buna yakın bir yerden açılır. Oynadıkça tahmini kendi skorların belirler, seçtiğin rankın etkisi giderek azalır.</p>
     </div>
 
     <div class="box">
@@ -136,6 +147,8 @@
 <main class="view" id="v-info">
   <div class="sh2"><h2>Temel kurallar</h2><span class="muted">Kanalda tekrar tekrar anlatılan, senaryoların arkasındaki mantık.</span></div>
   <div class="rules" id="rules"></div>
+  <div class="sh2" style="margin-top:34px"><h2>Bilimsel temel</h2><span class="muted">Site, motor öğrenme araştırmalarına göre kuruldu: zorlanmadan ama her oyunda biraz ilerleyesin diye.</span></div>
+  <div class="rules" id="science"></div>
 </main>
 
 <footer class="foot">
@@ -165,7 +178,7 @@
   <div id="ov"></div>
 </div>
 
-<script type="module" src="app.js?v=6"></script>
+<script type="module" src="app.js?v=7"></script>
 <script>/* Ziyaret sayacı: Her Gün 1 Proje ana sayfasındaki "En çok ziyaret edilenler" için. Cihaz başına günde 1 kez sayılır. */(function(){try{var k='kafa-hizasi',d=new Date().toISOString().slice(0,10),m='hg1v:'+k;if(localStorage.getItem(m)===d)return;localStorage.setItem(m,d);fetch('https://abacus.jasoncameron.dev/hit/hergun1proje/'+k,{keepalive:true}).catch(function(){})}catch(e){}})();</script>
 <!-- HG1X:start — ortak blok: ana site kartı, parlayan destek butonları, telefona kur, paylaşım paneli (tüm sitelerde aynı) -->
 <style id="hg1x-css">

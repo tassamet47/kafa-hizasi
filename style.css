@@ -184,3 +184,17 @@ section{margin-bottom:38px}
 .cmp div.best{border-color:var(--ac)}
 .cmp b{display:block;font:700 22px 'Chakra Petch'}
 @media(max-width:820px){.hero{grid-template-columns:1fr}.mob{display:block}nav{margin-left:0;width:100%}nav button{padding:8px 10px;font-size:14px}}
+/* rank kartı */
+.rankc{background:linear-gradient(160deg,#141c26,#0f151d);border:1px solid var(--line);border-radius:18px;padding:18px 20px;display:grid;grid-template-columns:minmax(240px,1fr) 2fr;gap:22px}
+.rk0{grid-column:1/-1;color:#C8D2DC}
+.rk-top{display:flex;flex-direction:column;gap:10px}
+.rk-badge{font:700 34px/1.1 'Chakra Petch';color:var(--rc);text-shadow:0 0 24px color-mix(in srgb,var(--rc) 35%,transparent)}
+.rk-meta .tag{font:600 11px 'Chakra Petch';letter-spacing:.12em;color:var(--mut);display:block;margin-bottom:8px}
+.rk-meta .bar{height:8px;border-radius:6px;background:var(--p2);overflow:hidden}.rk-meta .bar i{display:block;height:100%;border-radius:6px}
+.rk-meta small{color:var(--mut);font-size:12px}
+.rk-path h4{font:600 16px 'Chakra Petch';margin-bottom:4px}
+.rk-path ol{margin:10px 0 8px;padding-left:20px;display:grid;gap:10px;font-size:14px}
+.rk-path li .btn{margin-top:6px}
+.rk-path details{margin-top:6px;font-size:13px}.rk-path summary{cursor:pointer;color:var(--ac)}
+.rk-path details p{margin-top:6px}
+@media (max-width:760px){.rankc{grid-template-columns:1fr}}

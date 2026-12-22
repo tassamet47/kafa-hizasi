@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { G, YT, RULES } from './guides.js?v=2';
+import { G, YT, RULES } from './guides.js?v=3';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
@@ -8,20 +8,21 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const approach = (v, t, d) => v < t ? Math.min(t, v + d) : Math.max(t, v - d);
 const TEST = /[?&]test=1/.test(location.search);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const UP = t => String(t).toLocaleUpperCase('tr-TR').replace(/FLİCK/g, 'FLICK').replace(/SWİTCHİNG/g, 'SWITCHING').replace(/PATHİNG/g, 'PATHING').replace(/PİZZA/g, 'PIZZA').replace(/DODGE'LAMA/g, 'DODGE\'LAMA');
 const f1 = v => (Math.round(v * 10) / 10).toLocaleString('tr-TR');
 const f2 = v => v.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
 
 /* ================= KAYIT ================= */
 const KEY = 'kafahizasi:v1';
-const DEF = { set: { dpi: 800, sens: 0.35, raw: true, xh: { c: '#c8ff3a', o: 1, l: 4, t: 2, g: 3, d: 0 }, enemy: '#ff4141', vol: 0.6, q: 1 }, sc: {}, daily: { date: '', done: [], days: [] } };
+const DEF = { set: { rank: -1, dpi: 800, sens: 0.35, raw: true, xh: { c: '#c8ff3a', o: 1, l: 4, t: 2, g: 3, d: 0 }, enemy: '#ff4141', vol: 0.6, q: 1 }, sc: {}, daily: { date: '', done: [], days: [] } };
 let DB = null;
 try { DB = JSON.parse(localStorage.getItem(KEY)) } catch (e) { }
 DB = Object.assign({}, DEF, DB || {});
 DB.set = Object.assign({}, DEF.set, DB.set); DB.set.xh = Object.assign({}, DEF.set.xh, DB.set.xh);
-DB.daily = Object.assign({}, DEF.daily, DB.daily); DB.sc = DB.sc || {};
+DB.daily = Object.assign({}, DEF.daily, DB.daily); DB.sc = DB.sc || {}; DB.today = DB.today || { d: '', sec: 0 };
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(DB)) } catch (e) { } };
 const dayStr = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-const scd = id => DB.sc[id] || (DB.sc[id] = { lvl: 1, hist: [], best: {} });
+const scd = id => DB.sc[id] || (DB.sc[id] = { lvl: DB.set.rank >= 0 ? DB.set.rank + 1 : 1, hist: [], best: {} });
 const cm360 = (s = DB.set.sens, dpi = DB.set.dpi) => 360 / (0.07 * s * dpi) * 2.54;
 
 /* ================= KATEGORİ & SENARYO KATALOĞU ================= */
@@ -102,7 +103,7 @@ function makeBot(x, z, y = 0) {
   const head = part(GEO.head, MAT.skin, 0, 1.62, 0, 'head', 1.1);
   const vis = new THREE.Mesh(GEO.visor, MAT.visor); vis.position.set(0, .015, .11); head.add(vis);
   g.position.set(x, y, z); env.add(g); g.updateMatrixWorld(true);
-  const b = { g, head, parts: [head, torso, l1, l2, a1, a2], hp: 100, bodyD: 50, legD: 34, alive: true, x, y, z, vx: 0 };
+  const b = { g, head, parts: [head, torso, l1, l2, a1, a2], hp: HP, bodyD: 40, legD: 34, alive: true, x, y, z, vx: 0 }; // Vandal: kafa 160 (tek), gövde 40, bacak 34; rakip 100 can + 50 ağır zırh
   for (const p of b.parts) p.userData.t = b;
   return b;
 }
@@ -184,42 +185,61 @@ const keys = {};
 const ray = new THREE.Raycaster();
 const V1 = new THREE.Vector3(), V2 = new THREE.Vector3(), V3 = new THREE.Vector3(), V4 = new THREE.Vector3(), V5 = new THREE.Vector3();
 const RUN = 5.4;             // Valorant: tüfekle koşu hızı (m/s). Bıçakla 6,75. Botlar bunu asla geçmez.
+const WALK = 3.3;            // Shift ile yürüme ≈ koşunun %61'i (sessiz)
 const vcap = v => Math.min(RUN, v);
-const MOVE_OK = 1.7;           // bu hızın altında mermi isabetli
+const MOVE_OK = .275 * RUN;  // Valorant: azami hızın %27,5'inin altında mermi isabetli (≈1,49 m/s)
+const HP = 150;              // 100 can + 50 ağır zırh
+const FIRE_DT = 1 / 9.75;    // Vandal: saniyede 9,75 mermi
+const FIRST = .25;           // Vandal ilk mermi sapması (°)
+/* Seviye = rakip rank'ı. Sv1 Demir … Sv9 Radyant, Sv10 Radyant üstü (pro).
+   eRT: nişanı zaten sende olan rakibin tepki + tetik süresi. eKill: nişanı sana getirmesi de gereken rakibin vurma süresi. */
+const RANKS = ['Demir', 'Bronz', 'Gümüş', 'Altın', 'Platin', 'Elmas', 'Yücelik', 'Ölümsüz', 'Radyant'];
+const RCOL = ['#7d7d7d', '#b0773e', '#c9d1d6', '#e8c04a', '#3fc0c8', '#c58cff', '#3ee09a', '#ff5470', '#fff1a8'];
+const lvRank = L => L >= 10 ? 'Radyant+' : RANKS[clamp(L, 1, 9) - 1];
+const eRT = L => .31 - .012 * L;     // Demir ~300 ms → Radyant ~200 ms
+const eKill = L => .56 - .028 * L;   // Demir ~530 ms → Radyant ~310 ms
 const dirYP = (y, p, v = new THREE.Vector3()) => v.set(-Math.sin(y) * Math.cos(p), Math.sin(p), -Math.cos(y) * Math.cos(p));
-const aimDir = (v = new THREE.Vector3()) => dirYP(yaw, pitch, v);
+const KY = () => (S && S.ky || 0) * D2R, KP = () => (S && S.kp || 0) * D2R; // geri tepmenin nişana etkisi
+const aimDir = (v = new THREE.Vector3()) => dirYP(yaw + KY(), pitch + KP(), v);
 function ypOf(p) { const d = V5.copy(p).sub(cam.position); return [Math.atan2(-d.x, -d.z) * R2D, Math.asin(d.y / d.length()) * R2D]; }
 function angTo(p) { const d = V3.copy(p).sub(cam.position).normalize(); return Math.acos(clamp(d.dot(aimDir(V4)), -1, 1)) * R2D; }
-const aimY = () => yaw * R2D, aimP = () => pitch * R2D;
+const aimY = () => (yaw + KY()) * R2D, aimP = () => (pitch + KP()) * R2D;
 const spd = () => Math.hypot(P.vx, P.vz);
 function visibleFrom(o, target, blockers) { const d = new THREE.Vector3().copy(target).sub(o); const L = d.length(); ray.set(o, d.normalize()); ray.far = L - .05; const h = ray.intersectObjects(blockers, false); ray.far = Infinity; return h.length === 0; }
 const visible = (p) => visibleFrom(cam.position, p, S.blockers);
 function lookAt(p) { const [y, pp] = ypOf(p); yaw = y * D2R; pitch = pp * D2R; }
 
 function addHits(list) { S.hits.push(...list); }
-function rmTarget(t) { if (!t) return; const ms = t.parts || [t.m]; S.hits = S.hits.filter(m => !ms.includes(m)); env.remove(t.g || t.m); t.alive = false; }
+function rmTarget(t) { if (!t) return; const ms = (t.parts || [t.m]).concat(t.crate ? [t.crate] : []); S.hits = S.hits.filter(m => !ms.includes(m)); if (S.blockers) S.blockers = S.blockers.filter(m => m !== t.crate); env.remove(t.g || t.m); if (t.crate) env.remove(t.crate); t.alive = false; }
 function pop(pos, color = '#fff', size = .18) { const m = new THREE.Mesh(GEO.ball, MAT.pop.clone()); m.material.color.set(color); m.position.copy(pos); m.scale.setScalar(size); scene.add(m); FXL.push({ m, t: 0, life: .22, s: size }); }
 const FXL = [];
 function fxUpdate(dt) { for (let i = FXL.length - 1; i >= 0; i--) { const f = FXL[i]; f.t += dt; const k = f.t / f.life; f.m.scale.setScalar(f.s * (1 + k * 2.5)); f.m.material.opacity = .8 * (1 - k); if (k >= 1) { scene.remove(f.m); f.m.material.dispose(); FXL.splice(i, 1) } } }
 
-function ball(yd, pd, dist, radD) {
-  const m = new THREE.Mesh(GEO.ball, MAT.ball); const r = dist * Math.tan(radD * D2R); m.scale.setScalar(r);
-  // zeminin altına düşmesin: topun alt kenarı yerden en az 15 cm yukarıda kalsın
-  const minP = Math.asin(clamp((r + .15 - cam.position.y) / dist, -1, 1)) * R2D; if (pd < minP) pd = minP;
-  m.position.copy(cam.position).addScaledVector(dirYP(yd * D2R, pd * D2R), dist); env.add(m);
-  const t = { m, yaw: yd, pitch: pd, dist, rad: radD, r, born: S.t, alive: true }; m.userData = { t, part: 'ball' }; S.hits.push(m); return t;
-}
 // Ateş: hareket hızına göre sapma + isteğe bağlı geri tepme
-function fire(extra = 0, ry = 0, rp = 0) {
+// Hareket sapması (Valorant tüfek): yürürken ~3°, koşarken ~6°. %27,5 hızın altında sapma yok.
+const moveSpread = s => s <= MOVE_OK ? 0 : s <= WALK ? 3 * s / WALK : 3 + 3 * (s - WALK) / (RUN - WALK);
+function fire(extra = 0) {
   const s = spd(), moving = s > MOVE_OK;
-  const sp = (S.baseSpread || 0) + extra + (moving ? 1.6 + 4.4 * s / RUN : 0);
+  const sp = (S.baseSpread || 0) + extra + moveSpread(s);
   const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * sp;
-  ray.set(cam.position, dirYP(yaw + (ry + Math.cos(a) * r) * D2R, pitch + (rp + Math.sin(a) * r) * D2R));
+  ray.set(cam.position, dirYP(yaw + KY() + Math.cos(a) * r * D2R, pitch + KP() + Math.sin(a) * r * D2R));
   const h = ray.intersectObjects(S.hits, false)[0];
   snd(S.quiet ? 'tap' : 'shot');
-  if (h) { const u = h.object.userData; if (u.part === 'wall') { pop(h.point, '#9aa', .05); return { moving, h: null }; } return { moving, h: { m: h.object, t: u.t, part: u.part, point: h.point } }; }
+  if (h) { const u = h.object.userData; if (u.part === 'wall') { if (!S.def.holes) pop(h.point, '#9aa', .05); return { moving, h: null, wall: h.point }; } return { moving, h: { m: h.object, t: u.t, part: u.part, point: h.point } }; }
   return { moving, h: null };
 }
+/* Otomatik Vandal: 1. mermi isabetli, 2-3 hafif, 4-9 hızla tırmanır, 10'dan sonra sağa-sola savrulur.
+   Bırakınca ~0,3-0,4 sn içinde toparlanır (Valorant'taki gibi). Eğilmek tepmeyi ~%20 azaltır. */
+function rifle(S) {
+  if (S.t - S.lastShot > .3) S.ri = 0;
+  const i = S.ri++, m = (S.crouch || 0) > .5 ? .8 : 1; S.lastShot = S.t;
+  const r = fire(Math.min(i, 10) * .06 * m);
+  S.kp += (i < 1 ? .1 : i < 3 ? .38 : i < 9 ? .72 : .22) * m;
+  S.ky += i >= 9 ? Math.sin(i * 1.1) * .55 * m : 0;
+  r.i = i; return r;
+}
+// Oyun zamanıyla çalışan zamanlayıcı: duraklatınca durur
+function later(fn, sec) { if (S) S.tm.push({ t: S.t + sec, fn }); }
 function aimHitPart() { ray.set(cam.position, aimDir(V4)); const h = ray.intersectObjects(S.hits, false)[0]; return h ? { t: h.object.userData.t, part: h.object.userData.part } : null; }
 let hitTO = 0;
 function hitMark(head) { const e = $('#hit'); e.style.setProperty('--hc', head ? '#ff4b4b' : '#ffffff'); e.classList.add('on'); clearTimeout(hitTO); hitTO = setTimeout(() => e.classList.remove('on'), 90); }
@@ -229,7 +249,7 @@ function damage(b, part) { if (part === 'head') b.hp = 0; else b.hp -= part === 
 function hurt(b) { snd('enemy', 0, 1, b && b.g ? headPos(b, new THREE.Vector3()) : null); setTimeout(() => snd('hurt'), 60); const g = $('#game'); g.style.boxShadow = 'inset 0 0 120px rgba(255,40,40,.7)'; setTimeout(() => g.style.boxShadow = '', 260); }
 
 /* Hareket modeli: tüfekle koşu 5,4 m/s (Valorant), ters tuşla hızlı fren (counter-strafe) */
-function axis(v, i, dt) { const VM = RUN; if (i) { const t = i * VM; const opp = v !== 0 && Math.sign(t) !== Math.sign(v); return approach(v, t, (opp ? 75 : 42) * dt); } return approach(v, 0, 24 * dt); }
+function axis(v, i, dt) { const VM = keys.ShiftLeft || keys.ShiftRight ? WALK : RUN; if (i) { const t = i * VM; const opp = v !== 0 && Math.sign(t) !== Math.sign(v); return approach(v, t, (opp ? 75 : 42) * dt); } return approach(v, 0, 24 * dt); }
 function moveUpdate(dt) {
   const ix = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
   const iz = S.move === 'xz' ? (keys.KeyS ? 1 : 0) - (keys.KeyW ? 1 : 0) : 0;
@@ -248,77 +268,106 @@ function trackSample(S, b, dt, on) {
   if (!on && S.mdown && Math.abs(vy) > 1.5) { const off = aimY() - hy; if (off * vy < 0) S.d.behind += dt; else S.d.ahead += dt; }
 }
 function headTrackOn(b) { if (!S.mdown) return false; const h = aimHitPart(); return !!(h && h.t === b && h.part === 'head'); }
-function setHeadGlow(b, on) { if (b && b.head) b.head.material = on ? MAT.headOn : MAT.skin; }
+// Oyun içinde kafayı parlatmak gibi sürekli geri bildirim kaldırıldı: Valorant'ta yok ve öğrenmeyi ona bağımlı yapar (rehberlik hipotezi).
+function setHeadGlow() { }
 function trackFeedback(S, fb) {
   const d = S.d, held = d.held / Math.max(.01, d.tot), sum = d.behind + d.ahead;
   if (held < .85) fb.push(['Sol tıkı süreninin %' + Math.round(held * 100) + '\'inde basılı tuttun. Takip ancak tık basılıyken sayılır.', 1]);
   if (sum > 1) { const b = d.behind / sum; if (b > .62) fb.push(['Iskaladığın anların %' + Math.round(b * 100) + '\'inde hedefin gerisinde kaldın. Kolun kasılıyor olabilir, önce gevşet. Gevşek kola rağmen sürekli geride kalıyorsan sensin biraz düşük olabilir: Ayarlar\'daki sens testini dene.', 1]); else if (b < .38) fb.push(['Iskaladığın anların %' + Math.round((1 - b) * 100) + '\'inde hedefin önüne geçtin. Hedefin hızına uymak yerine flick atıyorsun. Yavaşla. Sürekli titriyor ya da geçiyorsan sensin biraz yüksek olabilir.', 1]); else fb.push(['Geride kalma ve önüne geçme dengeli. Hızına iyi uyuyorsun.']); }
 }
 
+/* Valorant'taki gibi: hedef her zaman yerde ya da bir kutunun/platformun üstünde duran bir rakip. Havada top yok. */
+const pickUp = () => { const r = Math.random(); return r < .62 ? 0 : r < .88 ? 1.2 : 2.6; };
+function standBot(yd, dist, up = 0) {
+  const x = -Math.sin(yd * D2R) * dist, z = -Math.cos(yd * D2R) * dist;
+  const b = makeBot(x, z, up); placeBot(b); addHits(b.parts);
+  if (up) { const c = box(1.3, up, 1.3, x, up / 2, z, MAT.crate); c.userData = { part: 'wall' }; S.hits.push(c); b.crate = c; }
+  const hp = headPos(b, new THREE.Vector3()), yp = ypOf(hp);
+  Object.assign(b, { yaw: yp[0], pitch: yp[1], dist: cam.position.distanceTo(hp), born: S.t }); b.rad = Math.atan(.13 / b.dist) * R2D;
+  return b;
+}
+// Rakip hareketi: düşük rank'lar yürür ve seyrek yön değiştirir, yükseldikçe koşu hızına (5,4 m/s) çıkar. İvme oyuncu modeliyle aynı.
+const botSpeed = L => vcap(WALK + (RUN - WALK) * clamp((L - 2) / 5, 0, 1));
+const botAccel = (v, t, dt) => { const opp = v !== 0 && t !== 0 && Math.sign(t) !== Math.sign(v); return approach(v, t, (t === 0 ? 24 : opp ? 75 : 42) * dt); };
+/* Hedefler: o seviyenin rank'ının üst sınırındaki modellenmiş oyuncunun simülasyonda (oyun motorunun içinde, her seviye 5 tekrar) aldığı skor.
+   Model: tepki süresi Demir 310 → Radyant 200 ms; Fitts verimi 7 + rank bit/sn (oyuncuların hızlı flick süreleri için yapılmış bir varsayım);
+   isabet dağılımı rank'la daralır; takipte görsel-motor gecikme 300 → 210 ms ve titreme. Takip modeli Yücelik bir oyuncunun gerçek skoruna göre ayarlandı. */
+const GOALS = {
+  flick: [255, 330, 390, 450, 495, 540, 575, 600, 620, 630],
+  pathing: [235, 275, 320, 360, 405, 445, 495, 540, 590, 640],   // model düz gider; insan yolu ~%85 düz olduğu için ×0,85
+  micro: [310, 375, 430, 480, 525, 565, 600, 630, 655, 675],
+  reflex: [280, 430, 570, 710, 840, 980, 1110, 1230, 1350, 1470],
+  switching: [19, 19, 20, 20, 20, 21, 21, 22, 22, 23],
+  track_smooth: [13, 14.5, 16.5, 19, 22, 25, 28.5, 32.5, 36.5, 41],
+  track_reactive: [10, 11.5, 12.5, 13.5, 14, 14.5, 15, 15, 15, 15],
+  track_accel: [10, 12, 14, 15.5, 17, 18.5, 20, 21, 22, 23],
+};
+
+// bir alt rank'taki model oyuncunun skoru / hedef (simülasyon ortalaması)
+const RHO = { flick: .87, pathing: .89, micro: .91, reflex: .83, switching: .85, track_smooth: .89, track_reactive: .89, track_accel: .88 };
+
 const SC = [
 /* ---------------- FLICK ---------------- */
-{ id: 'flick', name: 'Gerilim Bırakma Flick', cat: 'flick', icon: '⚡', short: 'Geniş alanda tek hedef. Başta hafif kas, yaklaşınca gevşe, vardığın an tıkla.', len: '60 sn', dur: 60, fire: 'tap', hi: true, unit: 'puan',
-  goal: L => Math.round((36 + 2.6 * L) * .88 * 10),
-  init(S) { S.d = { hits: 0, miss: 0, over: 0, under: 0, one: 0, corr: 0, tt: [] }; this.next(S); },
+{ id: 'flick', name: 'Gerilim Bırakma Flick', cat: 'flick', icon: '⚡', short: 'Rakip haritada rastgele bir yerde belirir: yerde, kutuda ya da yüksekte. Başta hafif kas, yaklaşınca gevşe, kafaya vardığın an tıkla.', len: '60 sn', dur: 60, fire: 'tap', hi: true, unit: 'puan', baseSpread: FIRST,
+  goal: L => GOALS.flick[L - 1],
+  init(S) { S.d = { hits: 0, miss: 0, body: 0, over: 0, under: 0, one: 0, corr: 0, tt: [] }; this.next(S); },
   next(S) {
-    const L = S.lvl, W = 24 + 3 * L, H = 6 + L; let ty, tp, k = 0;
-    do { ty = rnd(-W, W); tp = rnd(-H, H); k++; } while (Math.hypot(ty - aimY(), tp - aimP()) < 12 && k < 40);
-    S.cur = ball(ty, tp, 10, 1.7 - .1 * L); Object.assign(S.cur, { sy: aimY(), sp: aimP(), stops: 0, mv: false });
+    const L = S.lvl, W = 24 + 3 * L; let ty, k = 0;
+    do { ty = rnd(-W, W); k++; } while (Math.abs(ty - aimY()) < 12 && k < 40);
+    S.cur = standBot(ty, rnd(8, 12) + 1.2 * L, pickUp()); Object.assign(S.cur, { sy: aimY(), sp: aimP(), stops: 0, mv: false });
   },
   update(S, dt) { const c = S.cur; if (!c) return; if (S.aimSpd > 80) c.mv = true; else if (c.mv && S.aimSpd < 12) { c.mv = false; c.stops++; } },
   shot(S, r) {
     const c = S.cur;
-    if (r.h && r.h.t === c) { S.d.hits++; S.d.tt.push(S.t - c.born); if (c.stops + (c.mv ? 1 : 0) <= 1) S.d.one++; else S.d.corr++; snd('head'); hitMark(1); pop(c.m.position, DB.set.enemy, c.r); rmTarget(c); this.next(S); }
-    else { S.d.miss++; const dx = c.yaw - c.sy, dy = c.pitch - c.sp, L2 = dx * dx + dy * dy || 1; const p = ((aimY() - c.sy) * dx + (aimP() - c.sp) * dy) / L2; if (p > 1) S.d.over++; else S.d.under++; }
-    const acc = S.d.hits / Math.max(1, S.d.hits + S.d.miss); S.score = Math.round(S.d.hits * acc * 10); S.stat = S.d.hits + ' isabet · %' + Math.round(acc * 100);
+    if (r.h && r.h.t === c && r.h.part === 'head') { S.d.hits++; S.d.tt.push(S.t - c.born); if (c.stops + (c.mv ? 1 : 0) <= 1) S.d.one++; else S.d.corr++; damage(c, 'head'); rmTarget(c); this.next(S); }
+    else { S.d.miss++; if (r.h && r.h.t === c) { S.d.body++; snd('body'); hitMark(0); } const dx = c.yaw - c.sy, dy = c.pitch - c.sp, L2 = dx * dx + dy * dy || 1; const p = ((aimY() - c.sy) * dx + (aimP() - c.sp) * dy) / L2; if (p > 1) S.d.over++; else S.d.under++; }
+    const acc = S.d.hits / Math.max(1, S.d.hits + S.d.miss); S.score = Math.round(S.d.hits * acc * 10); S.stat = S.d.hits + ' kafa · %' + Math.round(acc * 100);
   },
   result(S) {
     const d = S.d, n = d.hits + d.miss, acc = d.hits / Math.max(1, n), avg = d.tt.length ? d.tt.reduce((a, b) => a + b, 0) / d.tt.length : 0, one = d.one / Math.max(1, d.hits);
     const fb = [];
-    if (d.over + d.under >= 3) { if (d.over > d.under * 1.5) fb.push(['Iskaların çoğunda hedefi geçtin (' + d.over + ' geçme, ' + d.under + ' kısa kalma). Frene daha erken ve daha yumuşak bas: hedefe yaklaşırken gevşemeye başla.', 1]); else if (d.under > d.over * 1.5) fb.push(['Iskaların çoğunda kısa kaldın (' + d.under + ' kısa kalma, ' + d.over + ' geçme). Hedefe varmadan tıklıyorsun ya da hız için gereken hafif gerilimi kurmuyorsun. Başlangıçta kolu biraz daha kas.', 1]); else fb.push(['Geçme ve kısa kalma dengeli. Iskaların tutarsızlıktan geliyor: hedefe vardığından emin olmadan tıklama.', 1]); }
-    if (one < .6) fb.push(['Vuruşlarının yalnızca %' + Math.round(one * 100) + '\'i tek hareketle oldu, kalanında durup düzeltme yaptın. Sorun mikroda değil flick\'in kendisinde: önce mesafeyi ölç, sonra tek ve düz hareketle git.', 1]);
-    else fb.push(['Vuruşlarının %' + Math.round(one * 100) + '\'i tek hareketle oldu. Hedefe vardığında duruyorsun.']);
+    if (d.over + d.under >= 3) { if (d.over > d.under * 1.5) fb.push(['Iskaların çoğunda kafayı geçtin (' + d.over + ' geçme, ' + d.under + ' kısa kalma). Frene daha erken ve daha yumuşak bas: hedefe yaklaşırken gevşemeye başla.', 1]); else if (d.under > d.over * 1.5) fb.push(['Iskaların çoğunda kısa kaldın (' + d.under + ' kısa kalma, ' + d.over + ' geçme). Kafaya varmadan tıklıyorsun ya da hız için gereken hafif gerilimi kurmuyorsun. Başlangıçta kolu biraz daha kas.', 1]); else fb.push(['Geçme ve kısa kalma dengeli. Iskaların tutarsızlıktan geliyor: kafaya vardığından emin olmadan tıklama.', 1]); }
+    if (d.body > 2) fb.push([d.body + ' mermi gövdeye gitti. Kafa hizası mesafeye ve yüksekliğe göre değişir: kutudaki ya da yukarıdaki rakipte nişangahı kafa yüksekliğine getir.', 1]);
+    if (one < .6) fb.push(['Vuruşlarının yalnızca %' + Math.round(one * 100) + '\'i tek hareketle oldu, kalanında durup düzeltme yaptın. Önce mesafeyi ölç, sonra tek ve düz hareketle git.', 1]);
+    else fb.push(['Vuruşlarının %' + Math.round(one * 100) + '\'i tek hareketle oldu. Kafaya vardığında duruyorsun.']);
     if (acc < .8) fb.push(['Doğruluğun %' + Math.round(acc * 100) + '. Hız sonra gelir: önce isabet %85\'in üstüne çıksın.', 1]);
-    return { rows: [[d.hits, 'isabet'], ['%' + Math.round(acc * 100), 'doğruluk'], ['%' + Math.round(one * 100), 'tek hareket'], [Math.round(avg * 1000) + ' ms', 'hedef başı']], fb };
+    return { rows: [[d.hits, 'kafa'], ['%' + Math.round(acc * 100), 'doğruluk'], ['%' + Math.round(one * 100), 'tek hareket'], [Math.round(avg * 1000) + ' ms', 'hedef başı']], fb };
   } },
-
-{ id: 'pathing', name: 'Düz Çizgi (Pathing)', cat: 'flick', icon: '📏', short: 'Hedefe giden yolunu çizer: yeşil ideal, kırmızı senin yolun. Yay çizmeyi bırak.', len: '60 sn', dur: 60, fire: 'tap', hi: true, unit: 'puan',
-  goal: L => Math.round((30 + 2 * L) * .85 * 10),
+{ id: 'pathing', name: 'Düz Çizgi (Pathing)', cat: 'flick', icon: '📏', short: 'Kafaya giden yolunu çizer: yeşil ideal, kırmızı senin yolun. Yay çizmeyi bırak, kestirmeden git.', len: '60 sn', dur: 60, fire: 'tap', hi: true, unit: 'puan', baseSpread: FIRST,
+  goal: L => GOALS.pathing[L - 1],
   init(S) { S.d = { hits: 0, miss: 0, st: [] }; S.lines = []; this.next(S); },
   next(S) {
-    const L = S.lvl; let ty, tp, k = 0, a = aimY(), p = aimP();
-    do { const ang = rnd(0, Math.PI * 2), dd = rnd(14, 26 + L); ty = a + Math.cos(ang) * dd; tp = p + Math.sin(ang) * dd * .6; k++; } while ((Math.abs(ty) > 40 || Math.abs(tp) > 14) && k < 60);
-    S.cur = ball(clamp(ty, -40, 40), clamp(tp, -14, 14), 10, 1.4 - .06 * L); S.cur.path = [[a, p]];
+    const L = S.lvl; let ty, k = 0; const a = aimY(), p = aimP();
+    do { ty = a + (Math.random() < .5 ? -1 : 1) * rnd(14, 26 + L); k++; } while (Math.abs(ty) > 42 && k < 60);
+    S.cur = standBot(clamp(ty, -42, 42), rnd(8, 12) + L, pickUp()); S.cur.path = [[a, p]];
   },
   update(S) { const c = S.cur; if (c) { const l = c.path[c.path.length - 1]; if (Math.hypot(l[0] - aimY(), l[1] - aimP()) > .15) c.path.push([aimY(), aimP()]); } },
   shot(S, r) {
     const c = S.cur;
-    if (r.h && r.h.t === c) {
+    if (r.h && r.h.t === c && r.h.part === 'head') {
       c.path.push([aimY(), aimP()]); let len = 0; for (let i = 1; i < c.path.length; i++) len += Math.hypot(c.path[i][0] - c.path[i - 1][0], c.path[i][1] - c.path[i - 1][1]);
       const ideal = Math.hypot(c.yaw - c.path[0][0], c.pitch - c.path[0][1]) - c.rad; const st = clamp(ideal / Math.max(len, .01), 0, 1);
-      S.d.hits++; S.d.st.push(st); snd('head'); hitMark(1); toast('%' + Math.round(st * 100) + ' düz', st > .85 ? '#c8ff3a' : st > .7 ? '#ffd23a' : '#ff6b6b');
+      S.d.hits++; S.d.st.push(st); damage(c, 'head'); toast('%' + Math.round(st * 100) + ' düz', st > .85 ? '#c8ff3a' : st > .7 ? '#ffd23a' : '#ff6b6b');
       S.lines.push({ ideal: [c.path[0], [c.yaw, c.pitch]], path: c.path, t: 0 }); rmTarget(c); this.next(S);
-    } else S.d.miss++;
+    } else { S.d.miss++; if (r.h && r.h.t === c) { snd('body'); hitMark(0); } }
     const avg = S.d.st.length ? S.d.st.reduce((a, b) => a + b, 0) / S.d.st.length : 0, acc = S.d.hits / Math.max(1, S.d.hits + S.d.miss);
-    S.score = Math.round(S.d.hits * avg * acc * 10); S.stat = S.d.hits + ' isabet · %' + Math.round(avg * 100) + ' düz';
+    S.score = Math.round(S.d.hits * avg * acc * 10); S.stat = S.d.hits + ' kafa · %' + Math.round(avg * 100) + ' düz';
   },
   draw(S, dt) {
     const c = S.cur; const prj = (yp) => { V1.copy(cam.position).addScaledVector(dirYP(yp[0] * D2R, yp[1] * D2R, V2), 10).project(cam); return [(V1.x + 1) / 2 * fx.width, (1 - V1.y) / 2 * fx.height, V1.z < 1]; };
     const line = (pts, col, w, a) => { fxc.globalAlpha = a; fxc.strokeStyle = col; fxc.lineWidth = w; fxc.beginPath(); let st = 0; for (const p of pts) { const q = prj(p); if (!q[2]) continue; st++ ? fxc.lineTo(q[0], q[1]) : fxc.moveTo(q[0], q[1]); } fxc.stroke(); fxc.globalAlpha = 1; };
     const dp = window.devicePixelRatio || 1;
-    if (c) line([c.path[0], [c.yaw, c.pitch]], '#c8ff3a', 2 * dp, .35);
     for (let i = S.lines.length - 1; i >= 0; i--) { const l = S.lines[i]; l.t += dt; const a = 1 - l.t / .9; if (a <= 0) { S.lines.splice(i, 1); continue; } line(l.ideal, '#c8ff3a', 3 * dp, a * .9); line(l.path, '#ff5a5a', 2.5 * dp, a); }
   },
   result(S) {
     const d = S.d, avg = d.st.length ? d.st.reduce((a, b) => a + b, 0) / d.st.length : 0, acc = d.hits / Math.max(1, d.hits + d.miss);
     const bad = d.st.filter(x => x < .8).length, fb = [];
-    if (avg < .82) fb.push(['Yollarının ortalama düzlüğü %' + Math.round(avg * 100) + '. Yay çiziyorsun ya da önce yatay sonra dikey gidiyorsun. Gözünü hedefe kilitle ve tek çapraz hareketle git.', 1]);
-    else fb.push(['Yolların ortalama %' + Math.round(avg * 100) + ' düz. Hedefe kestirmeden gidiyorsun, şimdi hızı artırabilirsin.']);
+    if (avg < .82) fb.push(['Yollarının ortalama düzlüğü %' + Math.round(avg * 100) + '. Yay çiziyorsun ya da önce yatay sonra dikey gidiyorsun. Gözünü kafaya kilitle ve tek çapraz hareketle git.', 1]);
+    else fb.push(['Yolların ortalama %' + Math.round(avg * 100) + ' düz. Kafaya kestirmeden gidiyorsun, şimdi hızı artırabilirsin.']);
     if (bad > 3) fb.push([bad + ' hareketin %80\'in altında düzlükteydi. Hızlanmak için fareyi sallamak yolu uzatır.', 1]);
-    return { rows: [[d.hits, 'isabet'], ['%' + Math.round(avg * 100), 'düzlük'], ['%' + Math.round(acc * 100), 'doğruluk']], fb };
+    return { rows: [[d.hits, 'kafa'], ['%' + Math.round(avg * 100), 'düzlük'], ['%' + Math.round(acc * 100), 'doğruluk']], fb };
   } },
-
-{ id: 'doubletap', name: 'Double Tap', cat: 'flick', icon: '✌️', short: 'İki bot, iki kafa, iki tek mermi. Uzak ve orta mesafe sırayla. Mouse reset yok.', len: '60 sn', dur: 60, fire: 'tap', hi: true, unit: 'kill', baseSpread: .08,
+{ id: 'doubletap', name: 'Double Tap', cat: 'flick', icon: '✌️', short: 'İki bot, iki kafa, iki tek mermi. Uzak ve orta mesafe sırayla. Mouse reset yok.', len: '60 sn', dur: 60, fire: 'tap', hi: true, unit: 'kill', baseSpread: FIRST,
   goal: L => 32 + 2 * L,
   init(S) { S.d = { kills: 0, shots: 0, hits: 0, far: [], mid: [], body: 0 }; S.wait = .4; S.pair = []; S.n = 0; },
   spawn(S) {
@@ -342,50 +391,48 @@ const SC = [
   } },
 
 /* ---------------- MİKRO ---------------- */
-{ id: 'micro', name: 'Mikro Düzenleme', cat: 'mikro', icon: '🔬', short: 'Küçük, yakın hedefler. Kol sabit, bilek ve parmak. Hedefin ortasında dur, sonra tıkla.', len: '60 sn', dur: 60, fire: 'tap', hi: true, unit: 'puan',
-  goal: L => Math.round((34 + 2 * L) * .9 * 10),
-  init(S) { S.d = { hits: 0, miss: 0, rush: 0, ctr: [], shake: 0 }; this.next(S, 0, 0); },
-  next(S, y, p) { const L = S.lvl; let ty, tp, k = 0; do { const a = rnd(0, Math.PI * 2), dd = rnd(2.5, 6); ty = y + Math.cos(a) * dd; tp = p + Math.sin(a) * dd; k++; } while ((Math.abs(ty) > 18 || Math.abs(tp) > 9) && k < 50); S.cur = ball(clamp(ty, -18, 18), clamp(tp, -9, 9), 10, .58 - .026 * L); S.cur.dw = 0; S.cur.ent = 0; S.cur.in = false; },
-  update(S, dt) { const c = S.cur; if (!c) return; const a = angTo(c.m.position); const inn = a < c.rad; if (inn) { if (!c.in) c.ent++; c.dw += dt; } else c.dw = 0; c.in = inn; },
+{ id: 'micro', name: 'Mikro Düzenleme', cat: 'mikro', icon: '🔬', short: 'Uzak mesafede yan yana duran rakipler. Kafalar küçük: kol sabit, bilek ve parmakla kafanın ortasına otur, sonra tıkla.', len: '60 sn', dur: 60, fire: 'tap', hi: true, unit: 'puan', baseSpread: FIRST,
+  goal: L => GOALS.micro[L - 1],
+  init(S) { S.d = { hits: 0, miss: 0, rush: 0, ctr: [], shake: 0 }; this.next(S, 0); lookAt(headPos(S.cur, V1)); S.cur.born = S.t; },
+  next(S, y) { const L = S.lvl; let ty, k = 0; do { ty = y + (Math.random() < .5 ? -1 : 1) * rnd(1.2, 4); k++; } while (Math.abs(ty) > 16 && k < 30); S.cur = standBot(clamp(ty, -16, 16), 17 + 1.3 * L + rnd(-2, 2), Math.random() < .2 ? 1.2 : 0); S.cur.dw = 0; S.cur.ent = 0; S.cur.in = false; },
+  update(S, dt) { const c = S.cur; if (!c) return; const a = angTo(headPos(c, V1)); const inn = a < c.rad; if (inn) { if (!c.in) c.ent++; c.dw += dt; } else c.dw = 0; c.in = inn; },
   shot(S, r) {
     const c = S.cur;
-    if (r.h && r.h.t === c) {
-      if (c.dw < .06) { S.d.rush++; toast('Acele tık: önce dur', '#ffd23a'); snd('bad'); return; }
-      S.d.hits++; S.d.ctr.push(angTo(c.m.position) / c.rad); S.d.shake += Math.max(0, c.ent - 1); snd('head'); hitMark(1); rmTarget(c); this.next(S, c.yaw, c.pitch);
-    } else S.d.miss++;
-    const acc = S.d.hits / Math.max(1, S.d.hits + S.d.miss + S.d.rush); S.score = Math.round(S.d.hits * acc * 10); S.stat = S.d.hits + ' isabet · %' + Math.round(acc * 100);
+    if (r.h && r.h.t === c && r.h.part === 'head') {
+      if (c.dw < .06) S.d.rush++;
+      S.d.hits++; S.d.ctr.push(angTo(headPos(c, V1)) / c.rad); S.d.shake += Math.max(0, c.ent - 1); damage(c, 'head'); rmTarget(c); this.next(S, c.yaw);
+    } else { S.d.miss++; if (r.h && r.h.t === c) { snd('body'); hitMark(0); } }
+    const acc = S.d.hits / Math.max(1, S.d.hits + S.d.miss); S.score = Math.round(S.d.hits * acc * 10); S.stat = S.d.hits + ' kafa · %' + Math.round(acc * 100);
   },
   result(S) {
     const d = S.d, ctr = d.ctr.length ? d.ctr.reduce((a, b) => a + b, 0) / d.ctr.length : 1, sh = d.shake / Math.max(1, d.hits), fb = [];
-    if (d.rush > 3) fb.push([d.rush + ' kez nişangah hedefte durmadan tıkladın. Mikro bir fren sistemidir: önce dur, sonra tıkla.', 1]);
-    if (sh > .6) fb.push(['Hedef başına ortalama ' + f1(sh) + ' kez hedefe girip çıktın. Bu mikroyu kasarak "mikro flick" gibi yapmak demek. Kolunu sabitle, bilekle yumuşak git.', 1]);
-    else fb.push(['Hedefin yanında titremeden durabiliyorsun (hedef başı ' + f1(sh) + ' giriş-çıkış).']);
-    fb.push(ctr < .5 ? ['Tıklamaların hedefin merkezine yakın (yarıçapın %' + Math.round(ctr * 100) + '\'i). Precision iyi.'] : ['Tıklamaların hedefin kenarına yakın (yarıçapın %' + Math.round(ctr * 100) + '\'i). Kenara değer değmez değil, ortasında tıkla.', 1]);
-    return { rows: [[d.hits, 'isabet'], ['%' + Math.round(d.hits / Math.max(1, d.hits + d.miss + d.rush) * 100), 'doğruluk'], [d.rush, 'acele tık'], ['%' + Math.round((1 - ctr) * 100), 'merkezilik']], fb };
+    if (d.rush > 3) fb.push([d.rush + ' kafayı nişangah hâlâ kayarken vurdun. Bu sefer tuttu ama uzakta şans payı büyük: mikro bir fren sistemidir, önce otur sonra tıkla.', 1]);
+    if (sh > .6) fb.push(['Kafa başına ortalama ' + f1(sh) + ' kez kafaya girip çıktın. Bu mikroyu kasarak "mikro flick" gibi yapmak demek. Kolunu sabitle, bilekle yumuşak git.', 1]);
+    else fb.push(['Kafanın yanında titremeden durabiliyorsun (kafa başı ' + f1(sh) + ' giriş-çıkış).']);
+    fb.push(ctr < .5 ? ['Tıklamaların kafanın merkezine yakın (yarıçapın %' + Math.round(ctr * 100) + '\'i). Precision iyi.'] : ['Tıklamaların kafanın kenarına yakın (yarıçapın %' + Math.round(ctr * 100) + '\'i). Kenara değer değmez değil, ortasında tıkla.', 1]);
+    return { rows: [[d.hits, 'kafa'], ['%' + Math.round(d.hits / Math.max(1, d.hits + d.miss) * 100), 'doğruluk'], [d.rush, 'kayarken tık'], ['%' + Math.round((1 - ctr) * 100), 'merkezilik']], fb };
   } },
-
 /* ---------------- TAKİP ---------------- */
 ...['smooth', 'reactive', 'accel'].map(kind => ({
   id: 'track_' + kind, cat: 'takip',
   name: { smooth: 'Akıcı Kafa Takibi', reactive: 'Reaktif Takip', accel: 'İvmeli Takip (ADAD)' }[kind],
   icon: { smooth: '〰️', reactive: '🔀', accel: '🛑' }[kind],
-  short: { smooth: 'Yumuşak hızlanıp yavaşlayan botun kafasında kal. Kol gevşek, önce kol sonra bilek.', reactive: 'Bot aniden yön değiştirir. Tahmin etme, gör ve dön.', accel: 'Bot gerçek bir oyuncu gibi hızlanır, yavaşlar, durur. Durduğu an kafada ol.' }[kind],
+  short: { smooth: 'Rakip uzun koşular yapar, arada yürür. Kafasında kal: kol gevşek, önce kol sonra bilek.', reactive: 'Rakip gerçek bir oyuncu gibi aniden ters tuşa basar. Tahmin etme, gör ve dön.', accel: 'ADAD: rakip koşar, ters tuşla frenler, durur, yön değiştirir. Durduğu an kafada ol, çünkü o an ateş eder.' }[kind],
   len: '60 sn', dur: 60, fire: 'hold', hi: true, unit: '%',
-  // hedef: 200 ms gecikmeli kusursuz test oyuncusunun skorunun ~%68'i (reaktif 64→41, ivmeli 65→36 düşüyor)
-  goal: L => ({ smooth: 55, reactive: Math.round(.68 * (67 - 2.6 * L)), accel: Math.round(.68 * (68 - 3.2 * L)) }[kind]),
+  goal: L => GOALS['track_' + kind][L - 1],
   init(S) {
     const L = S.lvl; S.d = { on: 0, tot: 0, held: 0, behind: 0, ahead: 0, stopOn: 0, stopT: 0 };
-    S.dist = 12 - L * .3; S.vmax = vcap({ smooth: 2.2 + .32 * L, reactive: 1.7 + .22 * L, accel: 2.4 + .33 * (L - 1) }[kind]);
+    S.dist = 12 - L * .3; S.vmax = botSpeed(L); // Sv1-2 yürüme (3,3 m/s) → Sv7+ koşu (5,4 m/s)
     S.b = makeBot(0, -S.dist); addHits(S.b.parts); S.b.v = 0; S.tv = S.vmax * .6; S.tim = 0; S.ph = 'run'; S.dir = 1; lookAt(headPos(S.b, V1));
   },
   update(S, dt) {
     const b = S.b, L = S.lvl, lim = 6; S.tim -= dt;
-    if (kind === 'smooth') { if (S.tim <= 0) { S.tim = rnd(.6, 1.6); S.tv = (Math.random() < .5 ? -1 : 1) * rnd(.4, 1) * S.vmax; } if (b.x > lim) S.tv = -Math.abs(S.tv); if (b.x < -lim) S.tv = Math.abs(S.tv); b.v = approach(b.v, S.tv, 4.5 * dt); }
-    else if (kind === 'reactive') { if (S.tim <= 0) { S.tim = rnd(.5 - .025 * L, 1.3 - .05 * L); S.dir *= -1; } if (b.x > lim) S.dir = -1; if (b.x < -lim) S.dir = 1; b.v = approach(b.v, S.dir * S.vmax, (32 + 2 * L) * dt); }
+    if (kind === 'smooth') { if (S.tim <= 0) { S.tim = rnd(1, 2.4); S.tv = (Math.random() < .5 ? -1 : 1) * (Math.random() < .35 ? Math.min(WALK, S.vmax) : S.vmax); } if (b.x > lim) S.tv = -Math.abs(S.tv); if (b.x < -lim) S.tv = Math.abs(S.tv); b.v = botAccel(b.v, S.tv, dt); }
+    else if (kind === 'reactive') { if (S.tim <= 0) { S.tim = rnd(.5 - .025 * L, 1.3 - .05 * L); S.dir *= -1; } if (b.x > lim) S.dir = -1; if (b.x < -lim) S.dir = 1; b.v = botAccel(b.v, S.dir * S.vmax, dt); }
     else { // ADAD: hızlan → koş → frenle → kısa dur → (çoğunlukla) ters yöne. Kenarda da önce frenler, asla anında dönmez.
       if (S.tim <= 0) { if (S.ph === 'run') { S.ph = 'brake'; } else if (S.ph === 'stop') { S.ph = 'run'; S.tim = rnd(.55 - .02 * L, 1.25 - .05 * L); if (S.nextDir) { S.dir = S.nextDir; S.nextDir = 0; } else if (Math.random() < .72) S.dir *= -1; } }
       if (S.ph === 'run' && ((b.x > lim - 1 && S.dir > 0) || (b.x < -lim + 1 && S.dir < 0))) { S.ph = 'brake'; S.nextDir = -S.dir; }
-      if (S.ph === 'run') b.v = approach(b.v, S.dir * S.vmax, 20 * dt); else if (S.ph === 'brake') { b.v = approach(b.v, 0, 28 * dt); if (b.v === 0) { S.ph = 'stop'; S.tim = rnd(.22 - .01 * L, .55 - .02 * L); } } }
+      if (S.ph === 'run') b.v = botAccel(b.v, S.dir * S.vmax, dt); else if (S.ph === 'brake') { b.v = approach(b.v, 0, 75 * dt); if (b.v === 0) { S.ph = 'stop'; S.tim = rnd(.22 - .01 * L, .55 - .02 * L); } } }
     b.x += b.v * dt; placeBot(b);
     const on = headTrackOn(b); setHeadGlow(b, on); S.d.tot += dt; if (S.mdown) S.d.held += dt; if (on) S.d.on += dt;
     if (kind === 'accel' && S.ph === 'stop') { S.d.stopT += dt; if (on) S.d.stopOn += dt; }
@@ -401,85 +448,96 @@ const SC = [
 })),
 
 /* ---------------- SWITCHING ---------------- */
-{ id: 'switching', name: 'Gerilim Yönetimi (Switching)', cat: 'switch', icon: '🔄', short: 'Üç hareketli bot. Giderken hafif kas, varınca bırak ve takip et, öldür, sonrakine geç.', len: '60 sn', dur: 60, fire: 'hold', hi: true, unit: 'kill',
-  goal: L => 24 + 2 * L,
-  init(S) { S.d = { kills: 0, sw: [], on: 0, near: 0 }; S.bots = []; S.ttk = .5 - .018 * S.lvl; S.since = null; for (let i = 0; i < 3; i++) this.spawn(S, i * 25 - 25); lookAt(headPos(S.bots[1], V1)); },
+{ id: 'switching', name: 'Gerilim Yönetimi (Switching)', cat: 'switch', icon: '🔄', short: 'Üç rakip ADAD yapıyor, silah otomatik Vandal. Giderken hafif kas, varınca bırak, kafaya ilk mermiyi koy, sonrakine geç.', len: '60 sn', dur: 60, fire: 'auto', hi: true, unit: 'kill', baseSpread: FIRST,
+  goal: L => GOALS.switching[L - 1],
+  init(S) { S.d = { kills: 0, sw: [], heads: 0, shots: 0, near: 0, on: 0 }; S.bots = []; S.since = null; for (let i = 0; i < 3; i++) this.spawn(S, i * 25 - 25); lookAt(headPos(S.bots[1], V1)); },
   spawn(S, yd) {
-    if (yd == null) { let k = 0; do { yd = rnd(-40, 40); k++; } while (Math.abs(yd - aimY()) < 22 && k < 30); }
+    if (yd == null) { let k = 0; do { yd = rnd(-40, 40); k++; } while ((Math.abs(yd - aimY()) < 22 || S.bots.some(b => Math.abs(b.yaw0 - yd) < 12)) && k < 40); }
     const dist = rnd(9, 14), x = -Math.sin(yd * D2R) * dist, z = -Math.cos(yd * D2R) * dist;
-    const b = makeBot(x, z); b.ox = x; b.v = 0; b.tv = 0; b.tim = 0; b.life = 0; addHits(b.parts); S.bots.push(b);
+    const b = makeBot(x, z); b.yaw0 = yd; b.ox = x; b.v = 0; b.dir = Math.random() < .5 ? -1 : 1; b.tim = rnd(.3, .9); addHits(b.parts); S.bots.push(b);
   },
   update(S, dt) {
-    const vmax = 1.4 + .28 * S.lvl, h = S.mdown ? aimHitPart() : null;
-    for (const b of S.bots) { b.tim -= dt; if (b.tim <= 0) { b.tim = rnd(.5, 1.4); b.tv = rnd(-1, 1) * vmax; } if (b.x > b.ox + 3) b.tv = -Math.abs(b.tv); if (b.x < b.ox - 3) b.tv = Math.abs(b.tv); b.v = approach(b.v, b.tv, 5 * dt); b.x += b.v * dt; placeBot(b); setHeadGlow(b, false); }
-    let near = false; for (const b of S.bots) if (angTo(headPos(b, V1)) < 3) near = true;
-    if (near) S.d.near += dt;
-    if (h && h.part === 'head' && h.t.alive) {
-      const b = h.t; setHeadGlow(b, true); b.life += dt; S.d.on += dt;
-      if (S.since != null) { S.d.sw.push(S.t - S.since); S.since = null; }
-      if (b.life >= S.ttk) { snd('kill'); hitMark(1); pop(headPos(b, V1), DB.set.enemy); rmTarget(b); S.bots = S.bots.filter(x => x !== b); S.d.kills++; S.score = S.d.kills; S.since = S.t; setTimeout(() => { if (S && S.id === 'switching' && STATE !== 'done') this.spawn(S); }, 300); }
-      else { S._tk = (S._tk || 0) + dt; if (S._tk > .1) { S._tk = 0; snd('tick'); } }
-    }
+    const L = S.lvl, vm = botSpeed(L);
+    for (const b of S.bots) { b.tim -= dt; if (b.tim <= 0) { b.dir = Math.random() < .75 ? -b.dir : b.dir; b.tim = rnd(.55 - .03 * L, 1.3 - .06 * L); } if (b.x > b.ox + 2.5) b.dir = -1; if (b.x < b.ox - 2.5) b.dir = 1; b.v = botAccel(b.v, b.dir * vm, dt); b.x += b.v * dt; placeBot(b); }
+    let near = false; for (const b of S.bots) if (angTo(headPos(b, V1)) < 3) near = true; if (near) S.d.near += dt;
+    const h = aimHitPart(); if (h && h.part === 'head') S.d.on += dt;
     const av = S.d.sw.length ? S.d.sw.reduce((a, b) => a + b, 0) / S.d.sw.length : 0;
     S.stat = S.d.kills + ' kill · geçiş ' + Math.round(av * 1000) + ' ms';
   },
+  autoFire(S) {
+    const r = rifle(S); S.d.shots++; const b = r.h && r.h.t; if (!b || !b.alive || !S.bots.includes(b)) return;
+    if (r.h.part === 'head') S.d.heads++;
+    if (damage(b, r.h.part)) { rmTarget(b); S.bots = S.bots.filter(x => x !== b); S.d.kills++; S.score = S.d.kills; if (S.since != null) S.d.sw.push(S.t - S.since); S.since = S.t; later(() => this.spawn(S), .3); }
+  },
   result(S) {
-    const d = S.d, av = d.sw.length ? d.sw.reduce((a, b) => a + b, 0) / d.sw.length : 0, eff = d.on / Math.max(.01, d.near), fb = [];
-    fb.push(av < .45 ? ['Hedefler arası ortalama geçişin ' + Math.round(av * 1000) + ' ms. Hızlı ve kararlı.'] : ['Hedefler arası ortalama geçişin ' + Math.round(av * 1000) + ' ms. İkinci hedefe giderken hafif kas, varınca bırak. Kolun bir öncekinde kilitli kalıyorsa geçişler uzar.', 1]);
-    fb.push(eff > .6 ? ['Kafanın yakınındayken sürenin %' + Math.round(eff * 100) + '\'inde tam kafadaydın. Hedefe varınca gevşeyebiliyorsun.'] : ['Kafanın yakınındayken sürenin sadece %' + Math.round(eff * 100) + '\'inde tam kafadaydın. Hedefe gelince hâlâ kasıyorsun: varınca bırak ve hedefin hızına uy.', 1]);
-    return { rows: [[d.kills, 'kill'], [Math.round(av * 1000) + ' ms', 'ort. geçiş'], ['%' + Math.round(eff * 100), 'hedefte verim']], fb };
+    const d = S.d, av = d.sw.length ? d.sw.reduce((a, b) => a + b, 0) / d.sw.length : 0, eff = d.on / Math.max(.01, d.near), bpk = d.shots / Math.max(1, d.kills), fb = [];
+    fb.push(av < .6 ? ['Kill\'ler arası ortalama geçişin ' + Math.round(av * 1000) + ' ms. Hızlı ve kararlı.'] : ['Kill\'ler arası ortalama geçişin ' + Math.round(av * 1000) + ' ms. İkinci rakibe giderken hafif kas, varınca bırak. Kolun bir öncekinde kilitli kalıyorsa geçişler uzar.', 1]);
+    fb.push(bpk < 2.2 ? ['Kill başına ' + f1(bpk) + ' mermi. İlk mermilerin kafaya gidiyor.'] : ['Kill başına ' + f1(bpk) + ' mermi harcadın. Gövdeye 4 mermi gerekir, kafaya 1. Geçişte nişangahı kafa hizasında taşı, tetiğe kafaya vardığında bas.', 1]);
+    fb.push(eff > .55 ? ['Kafanın yakınındayken sürenin %' + Math.round(eff * 100) + '\'inde tam kafadaydın. Varınca gevşeyebiliyorsun.'] : ['Kafanın yakınındayken sürenin sadece %' + Math.round(eff * 100) + '\'inde tam kafadaydın. Rakibe gelince hâlâ kasıyorsun: varınca bırak ve hızına uy.', 1]);
+    return { rows: [[d.kills, 'kill'], [Math.round(av * 1000) + ' ms', 'ort. geçiş'], [f1(bpk), 'mermi / kill'], ['%' + Math.round(d.heads / Math.max(1, d.shots) * 100), 'kafa oranı']], fb };
   } },
-
 /* ---------------- REFLEKS ---------------- */
-{ id: 'reflex', name: 'Ani Hedef (İlk Mermi)', cat: 'refleks', icon: '⏱️', short: 'Hedef bilmediğin yerde çıkar ve küçülerek kaybolur. 25 hedef. Gör, düz git, tıkla.', len: '~40 sn', fire: 'tap', hi: true, unit: 'puan',
-  goal: () => 1300,
-  init(S) { S.d = { hits: 0, miss: 0, esc: 0, rt: [], ht: [] }; S.left = 25; S.wait = .8; S.cur = null; },
+{ id: 'reflex', name: 'Ani Hedef (İlk Mermi)', cat: 'refleks', icon: '⏱️', short: 'Range\'deki atış testi gibi: rakip bilmediğin bir yerde belirir ve kısa süre sonra kaybolur. 25 rakip. Gör, düz git, kafaya tek mermi.', len: '~40 sn', fire: 'tap', hi: true, unit: 'puan', baseSpread: FIRST,
+  goal: L => GOALS.reflex[L - 1],
+  init(S) { S.d = { hits: 0, miss: 0, esc: 0, body: 0, rt: [], ht: [] }; S.left = 25; S.wait = .8; S.cur = null; },
   update(S, dt) {
-    const c = S.cur;
-    if (!c) { S.wait -= dt; if (S.wait <= 0 && S.left > 0) { let ty, tp, k = 0; do { ty = rnd(-38, 38); tp = rnd(-11, 11); k++; } while (Math.hypot(ty - aimY(), tp - aimP()) < 10 && k < 30); S.cur = ball(ty, tp, 10, 1.5); S.cur.life = 1.5 - .07 * S.lvl; S.cur.rt = null; S.left--; } else if (S.left <= 0) finish(); return; }
+    const c = S.cur; S.hudTime = (25 - S.left) + '/25';
+    if (!c) { S.wait -= dt; if (S.wait <= 0 && S.left > 0) { let ty, k = 0; do { ty = rnd(-38, 38); k++; } while (Math.abs(ty - aimY()) < 10 && k < 30); S.cur = standBot(ty, rnd(8, 20), pickUp()); S.cur.life = Math.max(.75, 1.5 - .07 * S.lvl); S.cur.rt = null; S.left--; } else if (S.left <= 0) finish(); return; }
     const age = S.t - c.born; if (c.rt == null && S.aimSpd > 45) c.rt = age;
-    const k = 1 - age / c.life; if (k <= 0) { rmTarget(c); S.cur = null; S.d.esc++; S.wait = rnd(.35, .9); snd('bad'); return; }
-    c.m.scale.setScalar(c.r * (.25 + .75 * k));
-    S.hudTime = (25 - S.left) + '/25';
+    if (age >= c.life) { rmTarget(c); S.cur = null; S.d.esc++; S.wait = rnd(.35, .9); snd('bad'); }
   },
   shot(S, r) {
     const c = S.cur;
-    if (c && r.h && r.h.t === c) { const t = S.t - c.born; S.d.hits++; S.d.ht.push(t); if (c.rt != null) S.d.rt.push(c.rt); const pts = Math.round(clamp(100 - (t * 1000 - 250) / 8, 10, 100)); S.score += pts; snd('head'); hitMark(1); toast('+' + pts, '#c8ff3a'); rmTarget(c); S.cur = null; S.wait = rnd(.35, .9); }
-    else S.d.miss++;
-    S.stat = S.d.hits + ' isabet';
+    if (c && r.h && r.h.t === c && r.h.part === 'head') { const t = S.t - c.born; S.d.hits++; S.d.ht.push(t); if (c.rt != null) S.d.rt.push(c.rt); const pts = Math.round(clamp(100 - (t * 1000 - 250) / 8, 10, 100)); S.score += pts; damage(c, 'head'); toast('+' + pts, '#c8ff3a'); rmTarget(c); S.cur = null; S.wait = rnd(.35, .9); }
+    else { S.d.miss++; if (c && r.h && r.h.t === c) { S.d.body++; snd('body'); hitMark(0); } }
+    S.stat = S.d.hits + ' kafa';
   },
   result(S) {
     const d = S.d, av = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0, fb = [];
     const rt = av(d.rt) * 1000, ht = av(d.ht) * 1000;
-    fb.push(['Ortalama ilk tepkin (fare harekete geçene kadar) ' + Math.round(rt) + ' ms, hedefe varıp vurman ' + Math.round(ht) + ' ms. Aradaki ' + Math.round(ht - rt) + ' ms flick ve isabet süren.' + (rt > 280 ? ' Tepki yavaşsa uyku, su ve odağı kontrol et. Sens yükseltmek çözüm değil.' : '')]);
-    if (d.miss > 4) fb.push([d.miss + ' ıska: hedefe varmadan tıklıyorsun. Hızlı ama emin ol.', 1]);
-    if (d.esc > 3) fb.push([d.esc + ' hedef kaçtı. Nişangahı ekranın ortasında sakin tut, çevresel görüşünü kullan.', 1]);
-    return { rows: [[S.score, 'puan'], [d.hits + '/25', 'isabet'], [Math.round(rt) + ' ms', 'ilk tepki'], [Math.round(ht) + ' ms', 'vuruş süresi']], fb };
+    fb.push(['Ortalama ilk tepkin (fare harekete geçene kadar) ' + Math.round(rt) + ' ms, kafaya varıp vurman ' + Math.round(ht) + ' ms. Aradaki ' + Math.round(ht - rt) + ' ms flick ve isabet süren.' + (rt > 280 ? ' Tepki yavaşsa uyku, su ve odağı kontrol et. Sens yükseltmek çözüm değil.' : '')]);
+    if (d.miss > 4) fb.push([d.miss + ' ıska (' + d.body + ' tanesi gövde): kafaya varmadan tıklıyorsun. Hızlı ama emin ol.', 1]);
+    if (d.esc > 3) fb.push([d.esc + ' rakip kayboldu. Nişangahı ekranın ortasında sakin tut, çevresel görüşünü kullan.', 1]);
+    return { rows: [[S.score, 'puan'], [d.hits + '/25', 'kafa'], [Math.round(rt) + ' ms', 'ilk tepki'], [Math.round(ht) + ' ms', 'vuruş süresi']], fb };
   } },
-
-{ id: 'reaction', name: 'Tepki Süresi Ölçümü', cat: 'refleks', icon: '🚦', short: 'Fare hareketi yok: daire yeşile dönünce tıkla. 5 tur. Günün nabzı.', len: '~20 sn', fire: 'tap', hi: false, unit: 'ms', noLvl: true, quiet: true,
-  goal: () => 240,
-  init(S) { S.d = { r: [], early: 0 }; S.round = 0; this.arm(S); $('#react').classList.add('on'); },
-  arm(S) { S.ph = 'wait'; S.go = S.t + rnd(1.3, 3.4); const e = $('#react'); e.style.background = 'rgba(255,60,60,.85)'; e.textContent = 'Bekle…'; },
-  update(S) { if (S.ph === 'wait' && S.t >= S.go) { S.ph = 'go'; S.goT = performance.now(); const e = $('#react'); e.style.background = 'rgba(80,230,110,.92)'; e.textContent = 'TIKLA!'; } S.hudTime = S.round + '/5'; },
-  shot(S) {
-    const e = $('#react');
-    if (S.ph === 'wait') { S.d.early++; e.textContent = 'Erken! Tekrar'; snd('bad'); S.ph = 'x'; setTimeout(() => S && S.id === 'reaction' && this.arm(S), 700); return; }
-    if (S.ph !== 'go') return;
-    const ms = performance.now() - S.goT; S.d.r.push(ms); S.round++; S.ph = 'x'; e.style.background = 'rgba(30,40,55,.92)'; e.innerHTML = Math.round(ms) + ' ms'; snd('beep');
+{ id: 'reaction', name: 'Tepki Süresi (Peek)', cat: 'refleks', icon: '🚦', short: 'Nişangahın köşede hazır. Rakip duvarın arkasından koşarak çıkar: gördüğün an tıkla. Fareyi oynatma. 5 tur, günün nabzı.', len: '~25 sn', fire: 'tap', hi: false, unit: 'ms', noLvl: true, quiet: true, baseSpread: FIRST,
+  goal: () => 255,
+  init(S) { S.d = { r: [], early: 0, hit: 0, lost: 0 }; S.round = 0; this.arm(S); },
+  arm(S) {
+    clearEnv(); S.hits = []; S.blockers = [];
+    const s = Math.random() < .5 ? 1 : -1, D = rnd(9, 13), e = s * rnd(1.2, 2.5);
+    const w = box(22, 5, .6, e + s * 11, 2.5, -D); w.userData = { part: 'wall' }; S.blockers.push(w); S.hits.push(w);
+    box(40, 6, .6, 0, 3, -D - 7, MAT.dark);
+    const b = makeBot(e + s * 1.3, -D - 1.3); placeBot(b); addHits(b.parts);
+    S.R = { b, s, e, ph: 'wait', go: S.t + rnd(1.3, 3.4), seen: null };
+    lookAt(V1.set(e - s * .35, 1.62, -D - 1.3)); S.hudTime = S.round + '/5';
+  },
+  update(S, dt) {
+    const R = S.R; if (!R || R.ph === 'x') return; const b = R.b;
+    if (R.ph === 'wait' && S.t >= R.go) R.ph = 'run';
+    if (R.ph === 'run' || R.ph === 'go') { b.x -= R.s * RUN * dt; placeBot(b);
+      if (R.seen == null && visible(headPos(b, V1))) { R.seen = performance.now(); R.seenT = S.t; R.ph = 'go'; }
+      if ((b.x - (R.e - R.s * 6)) * R.s < 0) { R.ph = 'x'; S.d.lost++; toast('Tıklamadın', '#ff6b6b'); snd('bad'); later(() => this.arm(S), .7); } }
+  },
+  shot(S, r) {
+    const R = S.R; if (!R || R.ph === 'x') return;
+    if (R.ph !== 'go') { S.d.early++; toast('Erken! Önce gör', '#ffd23a'); snd('bad'); R.ph = 'x'; later(() => this.arm(S), .7); return; }
+    const ms = TEST ? (S.t - R.seenT) * 1000 : performance.now() - R.seen; S.d.r.push(ms); S.round++; R.ph = 'x';
+    if (r.h && r.h.t === R.b) { S.d.hit++; damage(R.b, 'head'); rmTarget(R.b); }
+    toast(Math.round(ms) + ' ms', '#c8ff3a');
     S.score = Math.round(S.d.r.reduce((a, b) => a + b, 0) / S.d.r.length);
-    if (S.round >= 5) setTimeout(() => S && S.id === 'reaction' && finish(), 650); else setTimeout(() => S && S.id === 'reaction' && this.arm(S), 750);
+    if (S.round >= 5) later(() => finish(), .65); else later(() => this.arm(S), .75);
   },
   result(S) {
-    const r = S.d.r, best = Math.min(...r), fb = [];
-    fb.push([S.score < 200 ? 'Ortalaman ' + S.score + ' ms: oyuncu ortalamasının (150-200 ms) içinde. Bugün ağır antrenmana hazırsın.' : S.score < 260 ? 'Ortalaman ' + S.score + ' ms: normal aralık (200-250 ms).' : 'Ortalaman ' + S.score + ' ms: bugün biraz yavaşsın. Uyku, su ve yorgunluğu kontrol et. Ağır antrenman yerine hafif ısınma yap.', S.score >= 260]);
-    if (S.d.early) fb.push([S.d.early + ' kez erken tıkladın. Ritmi tahmin etme, rengi bekle.', 1]);
-    $('#react').classList.remove('on');
-    return { rows: [[S.score + ' ms', 'ortalama'], [Math.round(best) + ' ms', 'en iyi'], [S.d.early, 'erken tık']], fb };
+    if (!S.d.r.length) S.score = 999;
+    const r = S.d.r, best = r.length ? Math.min(...r) : 0, fb = [], z = rtZ(S.score), h = scd('reaction').hist.slice(-10).map(x => x.s).sort((a, b) => a - b), med = h.length >= 3 ? h[h.length >> 1] : null;
+    fb.push(['Ortalaman ' + S.score + ' ms. Bu, yaklaşık ' + rankName(z) + ' seviyesinin tipik tepki süresi. (Ortalama bir insanın tepki süresi 250-275 ms civarı; profesyoneller 200 ms\'nin altına iner.)']);
+    if (med != null) fb.push(S.score > med * 1.08 ? ['Kendi ortalamanın (' + Math.round(med) + ' ms) %' + Math.round((S.score / med - 1) * 100) + ' üstündesin: bugün yorgunsun ya da uykusuzsun. Bugün hafif çalış, ağır antrenmanı yarına bırak. Yorgunken yapılan tekrar daha az kalıcı olur.', 1] : ['Kendi ortalamana (' + Math.round(med) + ' ms) göre normal ya da iyi bir gündesin. Tam antrenmana hazırsın.']);
+    if (S.d.early) fb.push([S.d.early + ' kez erken tıkladın. Ritmi tahmin etme, rakibi gör.', 1]);
+    return { rows: [[S.score + ' ms', 'ortalama'], [Math.round(best) + ' ms', 'en iyi'], [S.d.hit + '/' + r.length, 'isabet'], [S.d.early, 'erken tık']], fb };
   } },
-
 /* ---------------- PLACEMENT ---------------- */
-{ id: 'hold', name: 'Açı Tutma ve Ses', cat: 'placement', icon: '🎧', short: 'Duvarın arkasından bot çıkar. Koşma sesi varsa nişangahı geniş, yoksa dar koy. Jiggle\'a mermi harcama.', len: '12 tur', fire: 'tap', hi: true, unit: 'puan', baseSpread: .1, rounds: 12,
+{ id: 'hold', name: 'Açı Tutma ve Ses', cat: 'placement', icon: '🎧', short: 'Duvarın arkasından bot çıkar. Koşma sesi varsa nişangahı geniş, yoksa dar koy. Jiggle\'a mermi harcama.', len: '12 tur', fire: 'tap', hi: true, unit: 'puan', baseSpread: FIRST, rounds: 12,
   goal: () => 65,
   init(S) { S.d = { pts: [], run: [], walk: [], v: [], jigShots: 0, jig: 0, fail: 0, kills: 0 }; S.round = 0; this.newRound(S); },
   newRound(S) {
@@ -489,7 +547,7 @@ const SC = [
     const w = box(22, 5, .6, e + s * 11, 2.5, -D); S.blockers.push(w); w.userData = { part: 'wall' }; S.hits.push(w);
     box(40, 6, .6, 0, 3, -D - 7, MAT.dark);
     if (up) box(14, up, 1.6, e - s * 1, up / 2, -D - 1.3, MAT.crate);
-    const sp = typ === 'walk' ? 2.3 : RUN; const pre = rnd(1.6, 3.2);
+    const sp = typ === 'walk' ? WALK : RUN; const pre = rnd(1.6, 3.2);
     const x0 = typ === 'walk' ? e + s * 1.6 : e + s * (1 + sp * pre);
     const b = makeBot(x0, -D - 1.3, up); placeBot(b); addHits(b.parts);
     S.R = { b, s, e, D, typ, up, sp, t: 0, start: typ === 'walk' ? pre - .7 : 0, seen: null, done: false, dir: -s, stepT: 0, jigBack: false, shots: 0, stopT: null };
@@ -500,18 +558,18 @@ const SC = [
     const R = S.R; if (!R || R.done) return; R.t += dt; const b = R.b;
     if (R.t >= R.start && b.alive) {
       if (R.typ === 'walk') { const stopX = R.e - R.s * .9; if ((b.x - stopX) * R.s > 0) b.x -= R.s * R.sp * dt; else if (R.stopT == null) R.stopT = R.t; }
-      else if (R.typ === 'jig') { const out = R.e - R.s * .4, back = R.e + R.s * 1.6; if (!R.jigBack) { b.x -= R.s * R.sp * dt; if ((b.x - out) * R.s <= 0) R.jigBack = true; } else { b.x += R.s * R.sp * dt; if ((b.x - back) * R.s >= 0) { R.done = true; const ok = R.shots === 0; S.d.jig++; if (ok) { S.d.pts.push(60); toast('Jiggle\'a mermi harcamadın ✓', '#c8ff3a'); } else { S.d.jigShots += R.shots; S.d.pts.push(20); toast('Jiggle\'a mermi harcadın', '#ffd23a'); } setTimeout(() => S && S.id === 'hold' && this.newRound(S), 900); } } }
+      else if (R.typ === 'jig') { const out = R.e - R.s * .4, back = R.e + R.s * 1.6; if (!R.jigBack) { b.x -= R.s * R.sp * dt; if ((b.x - out) * R.s <= 0) R.jigBack = true; } else { b.x += R.s * R.sp * dt; if ((b.x - back) * R.s >= 0) { R.done = true; const ok = R.shots === 0; S.d.jig++; if (ok) { S.d.pts.push(60); toast('Jiggle\'a mermi harcamadın ✓', '#c8ff3a'); } else { S.d.jigShots += R.shots; S.d.pts.push(20); toast('Jiggle\'a mermi harcadın', '#ffd23a'); } later(() => this.newRound(S), 0.9); } } }
       else b.x -= R.s * R.sp * dt;
       if (R.typ !== 'walk' && Math.random() < 1) { R.stepT -= dt; const dEdge = (b.x - R.e) * R.s; if (R.stepT <= 0 && dEdge > -1 && (R.typ === 'run' || R.typ === 'jig' && !R.jigBack && R.jsnd)) { R.stepT = .3; R.foot = -(R.foot || 1); const fp = new THREE.Vector3(b.x, b.y + .05, b.z + R.foot * .12); const occ = !visibleFrom(cam.position, V3.set(b.x, b.y + 1.1, b.z), S.blockers); snd('step', 0, 1.3, fp, occ); } }
       placeBot(b);
       const hp = headPos(b, V1);
       if (R.seen == null && visible(hp)) { R.seen = R.t; const [ey] = ypOf(V2.set(R.e, hp.y, -R.D)); const [, hpp] = ypOf(hp); R.gap = (aimY() - ey) * R.s; R.vErr = aimP() - hpp; R.pre = angTo(hp); }
       if (R.typ === 'run' && (b.x - (R.e - R.s * 4.5)) * R.s < 0) { this.fail(S, 'Kaçtı'); }
-      if (R.typ === 'walk' && R.stopT != null && R.t - R.stopT > .55 - .025 * S.lvl) { hurt(b); this.fail(S, 'Seni vurdu'); }
+      if (R.typ === 'walk' && R.stopT != null && R.t - R.stopT > eRT(S.lvl) + .2) { hurt(b); this.fail(S, 'Seni vurdu'); }
     }
     if (R.typ === 'jig') R.jsnd = R.jsnd ?? Math.random() < .5;
   },
-  fail(S, why) { const R = S.R; if (R.done) return; R.done = true; S.d.fail++; S.d.pts.push(0); this.logGap(S); toast(why, '#ff6b6b'); setTimeout(() => S && S.id === 'hold' && this.newRound(S), 1000); },
+  fail(S, why) { const R = S.R; if (R.done) return; R.done = true; S.d.fail++; S.d.pts.push(0); this.logGap(S); toast(why, '#ff6b6b'); later(() => this.newRound(S), 1); },
   logGap(S) { const R = S.R; if (R.gap == null || R.typ === 'jig') return; (R.typ === 'run' ? S.d.run : S.d.walk).push(R.gap); S.d.v.push(R.vErr); },
   shot(S, r) {
     const R = S.R; if (!R || R.done) return; R.shots++;
@@ -520,7 +578,7 @@ const SC = [
         rmTarget(R.b); R.done = true;
         if (R.typ === 'jig') { S.d.jig++; S.d.pts.push(70); toast('Jiggle\'ı indirdin', '#c8ff3a'); }
         else { const kt = R.t - (R.seen ?? R.t); const p = Math.round(clamp(110 - kt * 110 - Math.max(0, (R.pre || 0) - 1.2) * 6, 20, 100)); S.d.pts.push(p); S.d.kills++; this.logGap(S); toast(Math.round(kt * 1000) + ' ms · +' + p, '#c8ff3a'); }
-        setTimeout(() => S && S.id === 'hold' && this.newRound(S), 850);
+        later(() => this.newRound(S), 0.85);
       }
     }
     S.score = Math.round(S.d.pts.reduce((a, b) => a + b, 0) / Math.max(1, S.d.pts.length));
@@ -535,7 +593,7 @@ const SC = [
     return { rows: [[S.score, 'ort. tur puanı'], [d.kills, 'kill'], [d.fail, 'kaçan / vuran'], [rg != null ? f1(rg) + '°' : '–', 'koşana boşluk']], fb };
   } },
 
-{ id: 'placement', name: 'Kapı Temizleme (Pizza)', cat: 'placement', icon: '🍕', short: 'Kapının önünden yan yan geçersin, oda dilim dilim açılır. Nişangah kenarda ve kafa hizasında.', len: '8 tur', fire: 'tap', hi: true, unit: 'puan', baseSpread: .1, rounds: 8,
+{ id: 'placement', name: 'Kapı Temizleme (Pizza)', cat: 'placement', icon: '🍕', short: 'Kapının önünden A/D ile kendin geç (Shift: yürü). Oda dilim dilim açılır. Nişangah kenarda ve kafa hizasında; rakibi görünce dur ve vur.', len: '8 tur', fire: 'tap', hi: true, unit: 'puan', baseSpread: FIRST, rounds: 8, move: 'x', bounds: [-4.5, 4.8, 0, 0],
   goal: () => 65,
   init(S) { S.d = { pts: [], pre: [], wall: 0, empty: 0, dead: 0, kills: 0, bots: 0 }; S.round = 0; this.newRound(S); },
   newRound(S) {
@@ -547,16 +605,16 @@ const SC = [
     const n = Math.random() < .15 ? 0 : Math.random() < .6 ? 1 : 2; S.bots = [];
     for (let i = 0; i < n; i++) {
       for (let k = 0; k < 60; k++) {
-        const x = rnd(-10, 10), z = rnd(-6.8, back + .8), up = Math.random() < .25 ? 1.2 : 0; const hp = new THREE.Vector3(x, up + 1.62, z);
+        const up = Math.random() < .25 ? 1.2 : 0, x = rnd(-10, 10), z = up ? rnd(-8.5, back + .8) : rnd(-6.8, back + .8); /* yüksekteki botlar kapıya çok yakın doğmasın */ const hp = new THREE.Vector3(x, up + 1.62, z);
         if (visibleFrom(new THREE.Vector3(-4.5, 1.6, 0), hp, S.blockers) || visibleFrom(new THREE.Vector3(-3.6, 1.6, 0), hp, S.blockers)) continue;
         let ok = false; for (let px = -3.2; px <= 4.5; px += .3) if (visibleFrom(new THREE.Vector3(px, 1.6, 0), hp, S.blockers)) { ok = true; break; }
         if (!ok || S.bots.some(o => Math.hypot(o.x - x, o.z - z) < 2.5)) continue;
-        if (up) box(1.4, up, 1.4, x, up / 2, z, MAT.crate);
+        if (up) add(box(1.4, up, 1.4, x, up / 2, z, MAT.crate));
         const b = makeBot(x, z, up); placeBot(b); addHits(b.parts); b.seen = null; S.bots.push(b); break;
       }
     }
     S.d.bots += S.bots.length;
-    P.x = -4.5; P.vx = 0; S.wait = .6; S.resume = 0; S.roundEnd = false;
+    P.x = -4.5; P.vx = 0; S.r0 = S.t; S.roundEnd = false;
     cam.position.set(P.x, 1.6, 0); lookAt(V1.set(-1.15, 1.6, -5.4));
     S.hudTime = S.round + '/8';
   },
@@ -565,16 +623,14 @@ const SC = [
     const L = S.lvl; let vis = false;
     for (const b of S.bots) { if (!b.alive) continue; placeBot(b); const hp = headPos(b, V1);
       if (visible(hp)) { vis = true; if (b.seen == null) { b.seen = S.t; const pe = angTo(hp); S.d.pre.push(pe); b.pre = pe; ray.set(cam.position, aimDir(V2)); const h = ray.intersectObjects(S.blockers, false)[0]; if (h && h.distance < cam.position.distanceTo(hp)) { S.d.wall++; b.wall = true; } }
-        if (S.t - b.seen > .75 - .03 * L) { hurt(b); rmTarget(b); S.d.dead++; S.d.pts.push(0); toast('Seni vurdu', '#ff6b6b'); } } }
-    if (S.wait > 0) { S.wait -= dt; return; }
-    if (vis) { S.resume = .22; P.vx = approach(P.vx, 0, 30 * dt); } else if (S.resume > 0) { S.resume -= dt; P.vx = approach(P.vx, 0, 30 * dt); } else P.vx = approach(P.vx, 1.7 + .12 * L, 12 * dt);
-    P.x += P.vx * dt;
-    if (P.x >= 4.6 && !vis) { S.roundEnd = true; for (const b of S.bots) if (b.alive && b.seen == null) S.d.bots--; setTimeout(() => S && S.id === 'placement' && this.newRound(S), 500); }
+        if (S.t - b.seen > eKill(L) + .17) { hurt(b); rmTarget(b); S.d.dead++; S.d.pts.push(0); toast('Seni vurdu', '#ff6b6b'); } } }
+    S.stat = P.x < -4 && S.t - S.r0 < 1.5 ? 'D ile kapının önünden geç · Shift: yürü' : (spd() > MOVE_OK ? 'hareketlisin: ateş için dur' : '');
+    if ((P.x >= 4.4 && !vis) || S.t - S.r0 > 18) { S.roundEnd = true; for (const b of S.bots) if (b.alive && b.seen == null) S.d.bots--; later(() => this.newRound(S), 0.5); }
   },
   shot(S, r) {
     const b = r.h && r.h.t;
     if (!S.bots.some(x => x.alive && x.seen != null)) { S.d.empty++; }
-    if (b && b.alive && b.parts) { if (damage(b, r.h.part)) { rmTarget(b); S.d.kills++; const kt = S.t - (b.seen ?? S.t); const p = Math.round(clamp(110 - (b.pre || 0) * 7 - kt * 80, 15, 100)); S.d.pts.push(p); toast('Ön nişan ' + f1(b.pre || 0) + '° · +' + p, b.pre < 3 ? '#c8ff3a' : '#ffd23a'); } }
+    if (b && b.alive && b.parts) { if (damage(b, r.h.part)) { rmTarget(b); S.d.kills++; const kt = S.t - (b.seen ?? S.t); const p = Math.round(clamp(100 - Math.max(0, (b.pre || 0) - 1.5) * 6 - Math.max(0, kt - .3) * 90, 15, 100)); /* insan tepkisi (~0,3 sn) ve kafanın kendi genişliği cezasız */ S.d.pts.push(p); toast('Ön nişan ' + f1(b.pre || 0) + '° · +' + p, b.pre < 3 ? '#c8ff3a' : '#ffd23a'); } }
     S.score = Math.round(S.d.pts.reduce((a, c) => a + c, 0) / Math.max(1, S.d.pts.length));
   },
   result(S) {
@@ -585,20 +641,17 @@ const SC = [
     return { rows: [[S.score, 'ort. puan'], [d.kills + '/' + d.bots, 'kill'], [f1(pre) + '°', 'ön nişan hatası'], [d.dead, 'seni vuran']], fb };
   } },
 
-{ id: 'panic', name: 'Panik Sprey Kırıcı', cat: 'placement', icon: '🔥', short: 'Silah otomatik. İlk isabetten önce boşa giden her mermi panik mermisi. Önce emin ol, sonra ateş et.', len: '15 bot', fire: 'auto', hi: true, unit: 'puan', baseSpread: .12, rounds: 15,
+{ id: 'panic', name: 'Panik Sprey Kırıcı', cat: 'placement', icon: '🔥', short: 'Silah otomatik. İlk isabetten önce boşa giden her mermi panik mermisi. Önce emin ol, sonra ateş et.', len: '15 bot', fire: 'auto', hi: true, unit: 'puan', baseSpread: FIRST, rounds: 15,
   goal: () => 70,
   init(S) { S.d = { pts: [], panic: 0, shots: 0, first: 0, dead: 0, kills: 0 }; S.n = 0; S.wait = .8; S.b = null; S.ri = 0; S.lastShot = -1; },
   update(S, dt) {
-    if (S.t - S.lastShot > .32) S.ri = 0;
     const b = S.b;
-    if (!b) { S.wait -= dt; if (S.wait <= 0) { if (S.n >= 15) return finish(); S.n++; const yd = rnd(-35, 35), dist = rnd(10, 20); const nb = makeBot(-Math.sin(yd * D2R) * dist, -Math.cos(yd * D2R) * dist); nb.bodyD = 40; nb.legD = 34; nb.born = S.t; nb.ox = nb.x; nb.v = rnd(-1, 1) * (1 + .25 * S.lvl); nb.miss = 0; nb.hit = false; addHits(nb.parts); S.b = nb; } S.hudTime = S.n + '/15'; return; }
+    if (!b) { S.wait -= dt; if (S.wait <= 0) { if (S.n >= 15) return finish(); S.n++; const yd = rnd(-35, 35), dist = rnd(10, 20); const nb = makeBot(-Math.sin(yd * D2R) * dist, -Math.cos(yd * D2R) * dist); nb.born = S.t; nb.ox = nb.x; nb.v = (Math.random() < .5 ? -1 : 1) * rnd(.5, 1) * botSpeed(S.lvl) * .6; nb.miss = 0; nb.hit = false; addHits(nb.parts); S.b = nb; } S.hudTime = S.n + '/15'; return; }
     if (Math.abs(b.x - b.ox) > 1.6) b.v = -Math.sign(b.x - b.ox) * Math.abs(b.v); b.x += b.v * dt; placeBot(b);
-    if (S.t - b.born > .95 - .04 * S.lvl) { hurt(b); rmTarget(b); S.b = null; S.wait = .8; S.d.dead++; S.d.pts.push(0); toast('Önce o vurdu', '#ff6b6b'); }
+    if (S.t - b.born > eKill(S.lvl) + .4) { hurt(b); rmTarget(b); S.b = null; S.wait = .8; S.d.dead++; S.d.pts.push(0); toast('Önce o vurdu', '#ff6b6b'); }
   },
   autoFire(S) {
-    const b = S.b; S.lastShot = S.t; const i = S.ri++; S.d.shots++;
-    const rp = Math.min(i, 9) * .42, ry = i >= 3 ? rnd(-1, 1) * (.3 + .14 * (i - 3)) : 0;
-    const r = fire(i === 0 ? 0 : .25, ry, rp);
+    const b = S.b; const r = rifle(S); S.d.shots++;
     if (!b) return;
     if (r.h && r.h.t === b) { if (!b.hit) { b.hit = true; if (b.miss === 0) S.d.first++; } if (damage(b, r.h.part)) { rmTarget(b); S.b = null; S.wait = .7; S.d.kills++; const p = Math.max(10, 100 - b.miss * 20); S.d.pts.push(p); toast(b.miss ? b.miss + ' panik mermisi · +' + p : 'Temiz · +' + p, b.miss ? '#ffd23a' : '#c8ff3a'); } }
     else if (!b.hit) { b.miss++; S.d.panic++; }
@@ -614,15 +667,15 @@ const SC = [
   } },
 
 /* ---------------- HAREKET ---------------- */
-{ id: 'counterstrafe', name: 'Dur-Vur (Counter-Strafe)', cat: 'hareket', icon: '👟', short: 'A/D ile koşarken nişanı kafaya getir, ters tuşla dur ve tek mermi at. Hareketliyken atılan mermi sapar.', len: '60 sn', dur: 60, fire: 'tap', hi: true, unit: 'puan', move: 'x', baseSpread: .1, bounds: [-5, 5, 0, 0],
+{ id: 'counterstrafe', name: 'Dur-Vur (Counter-Strafe)', cat: 'hareket', icon: '👟', short: 'A/D ile koşarken nişanı kafaya getir, ters tuşla dur ve tek mermi at. Hareketliyken atılan mermi sapar.', len: '60 sn', dur: 60, fire: 'tap', hi: true, unit: 'puan', move: 'x', baseSpread: FIRST, bounds: [-5, 5, 0, 0],
   goal: L => (18 + 1.5 * L) * 100,
   init(S) { S.d = { kills: 0, mv: 0, shots: 0, hits: 0, sts: [], dead: 0 }; S.b = null; S.runT = 0; S.stopAt = null; S.lastMove = -9; },
   update(S, dt) {
     const s = spd(); if (s > 3) { S.runT += dt; S.lastMove = S.t; S.stopAt = null; } else { if (s < MOVE_OK && S.stopAt == null && S.t - S.lastMove < .7) S.stopAt = S.t; if (s < .5) S.runT = 0; }
     const b = S.b;
-    if (!b) { S.stat = 'Koşmaya başla, bot öyle çıkar'; if (S.runT > .25 && Math.random() < dt * 4) { const nb = makeBot(rnd(-6, 6), -rnd(10, 18)); nb.born = S.t; nb.v = S.lvl >= 4 ? rnd(-1, 1) * (.5 + .15 * S.lvl) : 0; nb.ox = nb.x; addHits(nb.parts); placeBot(nb); S.b = nb; } return; }
+    if (!b) { S.stat = 'Koşmaya başla, bot öyle çıkar'; if (S.runT > .25 && Math.random() < dt * 4) { const nb = makeBot(rnd(-6, 6), -rnd(10, 18)); nb.born = S.t; nb.v = S.lvl >= 4 ? (Math.random() < .5 ? -1 : 1) * WALK * .5 : 0; nb.ox = nb.x; addHits(nb.parts); placeBot(nb); S.b = nb; } return; }
     if (Math.abs(b.x - b.ox) > 1.5) b.v = -b.v; b.x += b.v * dt; placeBot(b);
-    if (S.t - b.born > 1.25 - .05 * S.lvl) { hurt(b); rmTarget(b); S.b = null; S.d.dead++; S.score -= 50; toast('Geç kaldın', '#ff6b6b'); }
+    if (S.t - b.born > eKill(S.lvl) + .6) { hurt(b); rmTarget(b); S.b = null; S.d.dead++; S.score -= 50; toast('Geç kaldın', '#ff6b6b'); }
   },
   shot(S, r) {
     S.d.shots++;
@@ -639,7 +692,7 @@ const SC = [
     return { rows: [[d.kills, 'kill'], [d.mv, 'hareketli atış'], [Math.round(st * 1000) + ' ms', 'dur→ateş'], ['%' + Math.round(d.hits / Math.max(1, d.shots) * 100), 'isabet']], fb };
   } },
 
-{ id: 'tapmove', name: 'Hareketli Kafa Takibi', cat: 'hareket', icon: '👣', short: 'Uzun A/D adımları atarken nişangahı botun kafasında tut, durunca tek mermi. Isınmanın ilk adımı.', len: '45 sn', dur: 45, fire: 'tap', hi: true, unit: 'puan', move: 'x', baseSpread: .1, bounds: [-5, 5, 0, 0],
+{ id: 'tapmove', name: 'Hareketli Kafa Takibi', cat: 'hareket', icon: '👣', short: 'Uzun A/D adımları atarken nişangahı botun kafasında tut, durunca tek mermi. Isınmanın ilk adımı.', len: '45 sn', dur: 45, fire: 'tap', hi: true, unit: 'puan', move: 'x', baseSpread: FIRST, bounds: [-5, 5, 0, 0],
   goal: () => 55,
   init(S) { S.d = { mt: 0, mon: 0, ss: 0, sh: 0, mv: 0, short: 0, seg: 0 }; S.segStart = 0; S.segDir = 0; this.place(S); lookAt(headPos(S.b, V1)); },
   place(S) { if (S.b) rmTarget(S.b); const L = S.lvl; S.b = makeBot(rnd(-4, 4), -(9 + L * .7)); addHits(S.b.parts); placeBot(S.b); S.nextPlace = S.t + 10; },
@@ -659,16 +712,26 @@ const SC = [
     return { rows: [['%' + Math.round(on * 100), 'harekette kafada'], [d.ss + '/' + d.sh, 'durunca kafa'], [d.short, 'kısa adım']], fb };
   } },
 
-{ id: 'duel', name: 'Sıra Tabanlı Düello', cat: 'hareket', icon: '⚔️', short: 'Bot sarı halkayla nişan alırken hareket et, ateşinden sonraki toparlanma anında dur ve vur.', len: '60 sn', dur: 60, fire: 'tap', hi: true, unit: 'puan', move: 'x', baseSpread: .1, bounds: [-5, 5, 0, 0],
+{ id: 'duel', name: 'Sıra Tabanlı Düello', cat: 'hareket', icon: '⚔️', short: 'Rakip ADAD yapar, durunca ateş eder. Onun ateşi sırasında yön değiştir (nişanı seni kaçırsın), mermisi bitip toparlanırken dur ve vur.', len: '60 sn', dur: 60, fire: 'tap', hi: true, unit: 'puan', move: 'x', baseSpread: FIRST, bounds: [-5, 5, 0, 0],
   goal: L => Math.round((8 + .6 * L) * 100),
-  init(S) { S.d = { kills: 0, taken: 0, dodged: 0, mvShots: 0, recK: 0, myMv: 0 }; this.spawn(S); lookAt(headPos(S.b, V1)); },
-  spawn(S) { const b = makeBot(rnd(-4, 4), -(11 + .5 * S.lvl)); b.ph = 'move'; b.pt = rnd(.45, 1.1); b.dir = Math.random() < .5 ? -1 : 1; b.v = 0; b.hp = 100; addHits(b.parts); b.ring = new THREE.Mesh(GEO.ring, MAT.ringY); b.ring.position.y = 1.62; b.ring.visible = false; b.ring.renderOrder = 9; b.g.add(b.ring); S.b = b; },
+  init(S) { S.d = { kills: 0, taken: 0, dodged: 0, mvShots: 0, recK: 0, firstK: 0, myMv: 0 }; S.px = []; this.spawn(S); lookAt(headPos(S.b, V1)); },
+  spawn(S) { const b = makeBot(rnd(-4, 4), -(11 + .5 * S.lvl)); b.ph = 'move'; b.pt = rnd(.5, 1.2); b.dir = Math.random() < .5 ? -1 : 1; b.flip = rnd(.25, .6); b.v = 0; addHits(b.parts); S.b = b; },
+  // rakibin nişanı: seni eRT kadar gecikmeyle görür, o anki hızınla nereye gideceğini tahmin eder
+  aimX(S) { const L = S.lvl, lag = eRT(L), at = (t) => { let best = S.px[0]; for (const p of S.px) if (p[0] <= t) best = p; return best ? best[1] : P.x; }; const x1 = at(S.t - lag), x0 = at(S.t - lag - .1); return x1 + (x1 - x0) / .1 * lag; },
   update(S, dt) {
-    const b = S.b; if (!b) return; b.pt -= dt;
-    if (b.ph === 'move') { b.v = approach(b.v, b.dir * vcap(4.2 + .13 * S.lvl), 22 * dt); if (Math.abs(b.x) > 5) b.dir = -Math.sign(b.x); if (b.pt <= 0) { b.ph = 'aim'; b.pt = .6 - .03 * S.lvl; b.ring.material = MAT.ringY; b.ring.visible = true; } }
-    else { b.v = approach(b.v, 0, 30 * dt); }
-    if (b.ph === 'aim' && b.pt <= 0) { b.ring.material = MAT.ringR; b.ph = 'rec'; b.pt = .5; if (spd() < 2.2) { S.d.taken++; hurt(b); toast('Durdun, vuruldun', '#ff6b6b'); } else { S.d.dodged++; snd('enemy', 0, .6, headPos(b, new THREE.Vector3())); toast('Kaçtın ✓ şimdi senin sıran', '#c8ff3a'); } setTimeout(() => { if (b.ring) b.ring.visible = false; }, 140); }
-    if (b.ph === 'rec' && b.pt <= 0) { b.ph = 'move'; b.pt = rnd(.45, 1.1); b.dir = Math.random() < .55 ? -b.dir : b.dir; }
+    S.px.push([S.t, P.x]); while (S.px.length && S.px[0][0] < S.t - 1) S.px.shift();
+    const b = S.b; if (!b) return; b.pt -= dt; const L = S.lvl;
+    if (b.ph === 'move') { b.flip -= dt; if (b.flip <= 0) { b.dir = -b.dir; b.flip = rnd(.22, .6); } if (Math.abs(b.x) > 5) b.dir = -Math.sign(b.x); b.v = botAccel(b.v, b.dir * botSpeed(L + 2), dt); if (b.pt <= 0) b.ph = 'stop'; }
+    else if (b.ph === 'stop') { b.v = botAccel(b.v, 0, dt * 3); if (Math.abs(b.v) < MOVE_OK) { b.ph = 'aim'; b.pt = eRT(L) + .08; } }
+    else b.v = botAccel(b.v, 0, dt * 3);
+    if (b.ph === 'aim' && b.pt <= 0) { b.ph = 'fire'; b.shots = 0; b.hitMe = false; b.pt = 0; }
+    if (b.ph === 'fire' && b.pt <= 0) {
+      const err = Math.abs(P.x - this.aimX(S)), hit = err < .32; b.shots++; b.pt = FIRE_DT;
+      const mz = V2.set(b.x + .3, 1.35, b.z + .3); snd('shot', 0, .9, mz.clone()); pop(mz, '#ffd27a', .07);
+      if (hit && !b.hitMe) { b.hitMe = true; S.d.taken++; hurt(b); toast('Vuruldun: tahmin edilebilir hareket', '#ff6b6b'); }
+      if (b.shots >= 3) { if (!b.hitMe) { S.d.dodged++; toast('Kaçırdı ✓ şimdi senin sıran', '#c8ff3a'); } b.ph = 'rec'; b.pt = .45; }
+    }
+    if (b.ph === 'rec' && b.pt <= 0) { b.ph = 'move'; b.pt = rnd(.5, 1.2); b.flip = rnd(.2, .5); b.dir = Math.random() < .55 ? -b.dir : b.dir; }
     b.x += b.v * dt; placeBot(b);
     if (Math.abs(b.v) > 3) { b.stepT = (b.stepT || 0) - dt; if (b.stepT <= 0) { b.stepT = .3; b.foot = -(b.foot || 1); snd('step', 0, 1, new THREE.Vector3(b.x + b.foot * .12, .05, b.z)); } }
     S.score = S.d.kills * 100 - S.d.taken * 50; S.stat = S.d.kills + ' kill · ' + S.d.taken + ' kez vuruldun';
@@ -677,25 +740,24 @@ const SC = [
     const b = S.b; if (!b) return;
     if (r.moving) S.d.myMv++;
     if (b.ph === 'move') S.d.mvShots++;
-    if (r.h && r.h.t === b && damage(b, r.h.part)) { if (b.ph === 'rec') S.d.recK++; rmTarget(b); S.b = null; S.d.kills++; setTimeout(() => S && S.id === 'duel' && STATE === 'run' && this.spawn(S), 550); }
+    if (r.h && r.h.t === b && damage(b, r.h.part)) { if (b.ph === 'rec') S.d.recK++; if (b.ph === 'stop' || b.ph === 'aim') S.d.firstK++; rmTarget(b); S.b = null; S.d.kills++; later(() => this.spawn(S), .55); }
   },
   result(S) {
     const d = S.d, fb = [];
-    fb.push(d.taken > d.dodged ? ['Botun ' + (d.taken + d.dodged) + ' atışının ' + d.taken + ' tanesini yedin. Sarı halka yandığında hareket halinde ol. Rakibin ateş sırasında durmak "rakip durdu, vurayım" hatasıdır.', 1] : ['Botun ' + (d.taken + d.dodged) + ' atışından ' + d.dodged + ' tanesini hareketle boşa çıkardın. Sıraya saygı tamam.']);
-    fb.push(['Kill\'lerinin ' + d.recK + ' tanesi botun toparlanma anındaydı. En güvenli pencere bu.']);
-    if (d.mvShots > 4) fb.push([d.mvShots + ' mermiyi bot kayarken attın. Zor hedefe mermi harcayıp sırayı ona veriyorsun.', 1]);
-    if (d.myMv > 2) fb.push([d.myMv + ' mermiyi sen hareket ederken attın. Ateş anında dur.', 1]);
+    fb.push(d.taken > d.dodged ? ['Rakibin ' + (d.taken + d.dodged) + ' ateşinin ' + d.taken + ' tanesini yedin. Rakip durunca ateş eder: o an ya ondan önce vur ya da yön değiştir. Aynı yöne sabit koşmak da tahmin edilebilir, onu da vurur.', 1] : ['Rakibin ' + (d.taken + d.dodged) + ' ateşinden ' + d.dodged + ' tanesini hareketle boşa çıkardın. Sıraya saygı tamam.']);
+    fb.push(['Kill\'lerinin ' + d.recK + ' tanesi rakibin toparlanma anında, ' + d.firstK + ' tanesi o ateş etmeden önceydi. En güvenli pencere toparlanma anı.']);
+    if (d.mvShots > 4) fb.push([d.mvShots + ' mermiyi rakip kayarken attın. Zor hedefe mermi harcayıp sırayı ona veriyorsun.', 1]);
+    if (d.myMv > 2) fb.push([d.myMv + ' mermiyi sen hareket ederken attın. Valorant\'ta hızın %27,5\'in üstündeyken mermi sapar: ateş anında dur.', 1]);
     return { rows: [[d.kills, 'kill'], [d.taken, 'yediğin'], [d.dodged, 'kaçtığın'], [d.recK, 'sıranda kill']], fb };
   } },
-
-{ id: 'longstrafe', name: 'Uzun Strafe (Uzak Mesafe)', cat: 'hareket', icon: '🔭', short: 'Uzak bot. Fareyle kovalama: nişangahı ters tarafa koy, yürü, kafadan geçerken dur ve vur.', len: '60 sn', dur: 60, fire: 'tap', hi: true, unit: 'puan', move: 'x', baseSpread: .08, bounds: [-7, 7, 0, 0],
+{ id: 'longstrafe', name: 'Uzun Strafe (Uzak Mesafe)', cat: 'hareket', icon: '🔭', short: 'Uzak bot. Fareyle kovalama: nişangahı ters tarafa koy, yürü, kafadan geçerken dur ve vur.', len: '60 sn', dur: 60, fire: 'tap', hi: true, unit: 'puan', move: 'x', baseSpread: FIRST, bounds: [-7, 7, 0, 0],
   goal: L => 1200 + 50 * L,
   init(S) { S.d = { kills: 0, mv: 0, chase: [], shots: 0 }; this.spawn(S); },
   spawn(S) { const dist = 22 + S.lvl * .8; const s = Math.random() < .5 ? -1 : 1; const b = makeBot(clamp(P.x + s * rnd(1.5, 4), -8, 8), -dist); addHits(b.parts); placeBot(b); b.chase = 0; S.b = b; },
   update(S, dt) { const b = S.b; if (!b) return; placeBot(b); if (spd() > 2) b.chase += S.mouseDelta; S.stat = S.d.kills + ' kill'; },
   shot(S, r) {
     S.d.shots++; if (r.moving) { S.d.mv++; S.score -= 25; toast('Hareketliyken ateş!', '#ff6b6b'); }
-    const b = S.b; if (b && r.h && r.h.t === b && damage(b, r.h.part)) { S.d.chase.push(b.chase); if (b.chase > 3) toast('Fareyle kovaladın (' + f1(b.chase) + '°)', '#ffd23a'); rmTarget(b); S.b = null; S.d.kills++; S.score += 100; setTimeout(() => S && S.id === 'longstrafe' && STATE === 'run' && this.spawn(S), 350); }
+    const b = S.b; if (b && r.h && r.h.t === b && damage(b, r.h.part)) { S.d.chase.push(b.chase); if (b.chase > 3) toast('Fareyle kovaladın (' + f1(b.chase) + '°)', '#ffd23a'); rmTarget(b); S.b = null; S.d.kills++; S.score += 100; later(() => this.spawn(S), 0.35); }
   },
   result(S) {
     const d = S.d, ch = d.chase.length ? d.chase.reduce((a, b) => a + b, 0) / d.chase.length : 0, fb = [];
@@ -704,27 +766,27 @@ const SC = [
     return { rows: [[d.kills, 'kill'], [f1(ch) + '°', 'harekette fare'], [d.mv, 'hareketli atış']], fb };
   } },
 
-{ id: 'nomouse', name: 'Faresiz Hizalama', cat: 'hareket', icon: '🎮', short: 'Fare kilitli. Sadece A/D ile kayıp nişangahı kafaya hizala ve dur. Peek\'te nerede duracağını öğretir.', len: '60 sn', dur: 60, fire: 'tap', hi: true, unit: 'kill', move: 'x', noMouse: true, baseSpread: .05, bounds: [-10, 10, 0, 0],
+{ id: 'nomouse', name: 'Faresiz Hizalama', cat: 'hareket', icon: '🎮', short: 'Fare kilitli. Sadece A/D ile kayıp nişangahı kafaya hizala ve dur. Peek\'te nerede duracağını öğretir.', len: '60 sn', dur: 60, fire: 'tap', hi: true, unit: 'kill', move: 'x', noMouse: true, baseSpread: FIRST, bounds: [-10, 10, 0, 0],
   goal: L => 16 + L,
   init(S) { S.d = { kills: 0, over: 0, mv: 0 }; yaw = 0; pitch = 0; this.spawn(S); },
   spawn(S) { const s = Math.random() < .5 ? -1 : 1; const b = makeBot(clamp(P.x + s * rnd(1.5, 5), -9, 9), -(10 + S.lvl * .6)); b.v = S.lvl >= 5 ? rnd(-1, 1) * .3 * (S.lvl - 4) : 0; b.ox = b.x; addHits(b.parts); placeBot(b); b.side = Math.sign(P.x - b.x); S.b = b; },
   update(S, dt) { yaw = 0; pitch = 0; const b = S.b; if (!b) return; if (Math.abs(b.x - b.ox) > 1.2) b.v = -b.v; b.x += b.v * dt; placeBot(b); const sd = Math.sign(P.x - b.x); if (sd && b.side && sd !== b.side && Math.abs(P.x - b.x) > .14) { S.d.over++; b.side = sd; } else if (sd) b.side = b.side || sd; S.stat = S.d.over + ' kez geçtin'; },
-  shot(S, r) { if (r.moving) { S.d.mv++; toast('Durunca at', '#ff6b6b'); } const b = S.b; if (b && r.h && r.h.t === b && r.h.part === 'head') { damage(b, 'head'); rmTarget(b); S.d.kills++; S.score = S.d.kills; S.b = null; setTimeout(() => S && S.id === 'nomouse' && STATE === 'run' && this.spawn(S), 250); } else if (b && r.h && r.h.t === b) { snd('body'); hitMark(0); toast('Sadece kafa', '#ffd23a'); } },
+  shot(S, r) { if (r.moving) { S.d.mv++; toast('Durunca at', '#ff6b6b'); } const b = S.b; if (b && r.h && r.h.t === b && r.h.part === 'head') { damage(b, 'head'); rmTarget(b); S.d.kills++; S.score = S.d.kills; S.b = null; later(() => this.spawn(S), 0.25); } else if (b && r.h && r.h.t === b) { snd('body'); hitMark(0); toast('Sadece kafa', '#ffd23a'); } },
   result(S) { const d = S.d, fb = []; fb.push(d.over > d.kills * .5 ? ['Hedefi ' + d.over + ' kez geçtin. Tuşu bıraktıktan sonra karakter biraz daha kayar: ters tuşla erken frenle.', 1] : ['Sadece ' + d.over + ' kez geçtin. Durma mesafeni iyi hissediyorsun.']); if (d.mv) fb.push([d.mv + ' mermiyi hareket ederken attın.', 1]); return { rows: [[d.kills, 'kill'], [d.over, 'hedefi geçme'], [d.mv, 'hareketli atış']], fb }; } },
 
-{ id: 'botcount', name: 'Isınma Ölçer (30 Bot)', cat: 'refleks', icon: '🤖', short: '30 bot sırayla çıkar, hızla kayar ve kaybolur. Kafa tek, gövde iki mermi. Ortalamana ulaştıysan ısındın.', len: '30 bot', fire: 'tap', hi: true, unit: 'bot', move: 'x', baseSpread: .1, bounds: [-6, 6, 0, 0],
+{ id: 'botcount', name: 'Isınma Ölçer (30 Bot)', cat: 'refleks', icon: '🤖', short: 'Range\'deki gibi 30 bot sırayla çıkar, ADAD yapar ve kaybolur. Vandal: kafa tek, gövde dört mermi. Ortalamana ulaştıysan ısındın.', len: '30 bot', fire: 'tap', hi: true, unit: 'bot', move: 'x', baseSpread: FIRST, bounds: [-6, 6, 0, 0],
   goal: L => Math.round(18 + .8 * L),
   init(S) { S.d = { kills: 0, mv: 0, shots: 0 }; S.n = 0; S.wait = .7; S.b = null; },
   update(S, dt) {
     const b = S.b;
     if (!b) { S.wait -= dt; if (S.wait <= 0) { if (S.n >= 30) return finish(); S.n++; const yd = rnd(-38, 38), dist = rnd(8, 20); const nb = makeBot(-Math.sin(yd * D2R) * dist, -Math.cos(yd * D2R) * dist); nb.born = S.t; nb.dir = Math.random() < .5 ? -1 : 1; nb.v = 0; nb.tim = rnd(.2, .5); addHits(nb.parts); S.b = nb; } S.hudTime = S.n + '/30'; return; }
-    b.tim -= dt; if (b.tim <= 0) { b.dir *= -1; b.tim = rnd(.2, .55); } b.v = approach(b.v, b.dir * vcap(4 + .14 * S.lvl), 24 * dt); b.x += b.v * dt; placeBot(b);
+    b.tim -= dt; if (b.tim <= 0) { b.dir *= -1; b.tim = rnd(.25, .6); } b.v = botAccel(b.v, b.dir * botSpeed(S.lvl + 1), dt); b.x += b.v * dt; placeBot(b);
     if (S.t - b.born > 1.6 - .05 * S.lvl) { rmTarget(b); S.b = null; S.wait = .25; }
   },
   shot(S, r) { S.d.shots++; if (r.moving) S.d.mv++; const b = S.b; if (b && r.h && r.h.t === b && damage(b, r.h.part)) { rmTarget(b); S.b = null; S.wait = .25; S.d.kills++; S.score = S.d.kills; } S.stat = S.d.kills + ' kill'; },
   result(S) { const d = S.d, h = scd('botcount').hist.slice(-10), av = h.length ? h.reduce((a, b) => a + b.s, 0) / h.length : null, fb = []; if (av != null) fb.push(S.score >= av ? ['Son ortalaman ' + f1(av) + '. Bugün ' + S.score + ' yaptın: ısınmışsın, maça hazırsın.'] : ['Son ortalaman ' + f1(av) + ', bugün ' + S.score + '. Henüz ısınmamışsın: bir tur hareketli kafa takibi ya da flick daha yap.', 1]); else fb.push(['İlk ölçümün. Birkaç gün sonra kendi ortalamanı göreceksin.']); if (d.mv > 3) fb.push([d.mv + ' mermiyi hareket ederken attın.', 1]); return { rows: [[d.kills + '/30', 'bot'], ['%' + Math.round(d.kills / Math.max(1, d.shots) * 100), 'verim']], fb }; } },
 /* ---------------- YENİ: OYUN MEKANİKLERİ ---------------- */
-{ id: 'flash', name: 'Kör Dodge\'lama (Flaş Kaçırma)', cat: 'oyun', icon: '💡', short: 'Köşeden flaş fırlatılır. Sesini duyunca sırtını dön, patlayınca geri dön ve flaşla çıkan rakibi vur.', len: '10 tur', fire: 'tap', hi: true, unit: 'puan', baseSpread: .1, rounds: 10,
+{ id: 'flash', name: 'Kör Dodge\'lama (Flaş Kaçırma)', cat: 'oyun', icon: '💡', short: 'Köşeden flaş fırlatılır. Sesini duyunca sırtını dön, patlayınca geri dön ve flaşla çıkan rakibi vur.', len: '10 tur', fire: 'tap', hi: true, unit: 'puan', baseSpread: FIRST, rounds: 10,
   goal: () => 65,
   init(S) { S.d = { pts: [], blind: [], back: [], kills: 0, dead: 0, early: 0 }; S.round = 0; this.newRound(S); },
   newRound(S) {
@@ -757,12 +819,12 @@ const SC = [
     }
     if (R.ph === 'pop') {
       if (R.backT == null) { const [ey] = ypOf(V2.set(R.e, 1.6, -R.D)); if (Math.abs(aimY() - ey) < 15) R.backT = R.t - R.popT; }
-      if (R.t >= R.peekAt && b.alive) { const stopX = R.e - R.s * 1; if ((b.x - stopX) * R.s > 0) b.x -= R.s * 3.2 * dt; placeBot(b);
+      if (R.t >= R.peekAt && b.alive) { const stopX = R.e - R.s * 1; if ((b.x - stopX) * R.s > 0) b.x -= R.s * RUN * dt; placeBot(b);
         if (R.seen == null && visible(headPos(b, V1))) R.seen = R.t;
-        if (R.seen != null && R.t - R.seen > .75 - .03 * S.lvl) { hurt(b); this.end(S, 0, 'Seni vurdu'); S.d.dead++; } }
+        if (R.seen != null && R.t - R.seen > eKill(S.lvl) + .2) { hurt(b); this.end(S, 0, 'Seni vurdu'); S.d.dead++; } }
     }
   },
-  end(S, p, msg) { const R = S.R; if (R.done) return; R.done = true; const dodge = Math.round((1 - R.amt) * 40); const tot = Math.min(100, p + dodge); S.d.pts.push(tot); if (R.backT != null) S.d.back.push(R.backT); if (msg) toast(msg + ' · +' + tot, p ? '#c8ff3a' : '#ff6b6b'); S.score = Math.round(S.d.pts.reduce((a, c) => a + c, 0) / S.d.pts.length); setTimeout(() => S && S.id === 'flash' && this.newRound(S), 1100); },
+  end(S, p, msg) { const R = S.R; if (R.done) return; R.done = true; const dodge = Math.round((1 - R.amt) * 40); const tot = Math.min(100, p + dodge); S.d.pts.push(tot); if (R.backT != null) S.d.back.push(R.backT); if (msg) toast(msg + ' · +' + tot, p ? '#c8ff3a' : '#ff6b6b'); S.score = Math.round(S.d.pts.reduce((a, c) => a + c, 0) / S.d.pts.length); later(() => this.newRound(S), 1.1); },
   shot(S, r) {
     const R = S.R; if (!R || R.done) return;
     if (R.ph !== 'pop') S.d.early++;
@@ -779,7 +841,7 @@ const SC = [
     return { rows: [[S.score, 'ort. tur puanı'], [dodged + '/' + d.blind.length, 'kaçırılan flaş'], [Math.round(bk * 1000) + ' ms', 'geri dönüş'], [d.kills, 'kill']], fb };
   } },
 
-{ id: 'peek', name: 'Gir-Çık ile Bilgi Al', cat: 'oyun', icon: '👀', short: 'Siperden kısa bir adımla çık, açıyı tutan rakibi gör ve o tepki vermeden geri gir. Gir-çık bilgi içindir, vurmak için değil.', len: '10 tur', fire: 'tap', hi: true, unit: 'puan', move: 'x', baseSpread: .1, bounds: [-2.6, 2.6, 0, 0], rounds: 10,
+{ id: 'peek', name: 'Gir-Çık ile Bilgi Al', cat: 'oyun', icon: '👀', short: 'Siperden kısa bir adımla çık, açıyı tutan rakibi gör ve o tepki vermeden geri gir. Gir-çık bilgi içindir, vurmak için değil.', len: '10 tur', fire: 'tap', hi: true, unit: 'puan', move: 'x', baseSpread: FIRST, bounds: [-2.6, 2.6, 0, 0], rounds: 10,
   goal: () => 65,
   init(S) { S.d = { pts: [], exp: [], hurt: 0, kills: 0, wide: 0 }; S.round = 0; this.newRound(S); },
   newRound(S) {
@@ -789,7 +851,7 @@ const SC = [
     const up = Math.random() < .25 ? 1.2 : 0, ex = rnd(2.5, 10), ez = -rnd(12, 20);
     if (up) box(1.6, up, 1.6, ex, up / 2, ez, MAT.crate);
     const b = makeBot(ex, ez, up); placeBot(b); addHits(b.parts);
-    P.x = -1.8; P.vx = 0; cam.position.set(P.x, 1.6, 0); lookAt(V1.set(1.5, 1.6, -12)); S.R = { b, exp: 0, seen: false, hidT: 0, done: false, react: .34 - .013 * S.lvl, maxX: -9 };
+    P.x = -1.8; P.vx = 0; cam.position.set(P.x, 1.6, 0); lookAt(V1.set(1.5, 1.6, -12)); S.R = { b, exp: 0, seen: false, hidT: 0, done: false, react: eRT(S.lvl) + .03, maxX: -9 };
     S.hudTime = S.round + '/10';
   },
   update(S, dt) {
@@ -798,7 +860,7 @@ const SC = [
     else if (R.seen) { R.hidT += dt; if (R.hidT > .35) { S.d.exp.push(R.exp); const p = Math.round(clamp(110 - R.exp * 220, 40, 100)); this.end(S, p, 'Bilgi aldın · ' + Math.round(R.exp * 1000) + ' ms göründün'); } }
     S.stat = R.seen ? 'görüldün: ' + Math.round(R.exp * 1000) + ' ms' : 'D ile kısa çık, A ile geri gir';
   },
-  end(S, p, msg) { const R = S.R; if (R.done) return; R.done = true; S.d.pts.push(p); toast(msg + ' · +' + p, p ? '#c8ff3a' : '#ff6b6b'); S.score = Math.round(S.d.pts.reduce((a, c) => a + c, 0) / S.d.pts.length); setTimeout(() => S && S.id === 'peek' && this.newRound(S), 900); },
+  end(S, p, msg) { const R = S.R; if (R.done) return; R.done = true; S.d.pts.push(p); toast(msg + ' · +' + p, p ? '#c8ff3a' : '#ff6b6b'); S.score = Math.round(S.d.pts.reduce((a, c) => a + c, 0) / S.d.pts.length); later(() => this.newRound(S), 0.9); },
   shot(S, r) { const R = S.R; if (!R || R.done) return; if (r.h && r.h.t === R.b && R.b.alive && damage(R.b, r.h.part)) { rmTarget(R.b); S.d.kills++; this.end(S, 80, 'İndirdin'); } },
   result(S) {
     const d = S.d, ex = d.exp.length ? d.exp.reduce((a, b) => a + b, 0) / d.exp.length : 0, fb = [];
@@ -808,40 +870,46 @@ const SC = [
     return { rows: [[S.score, 'ort. tur puanı'], [Math.round(ex * 1000) + ' ms', 'ort. görünme'], [d.hurt, 'vuruldun'], [d.kills, 'kill']], fb };
   } },
 
-{ id: 'spray', name: 'Sprey Kontrolü', cat: 'oyun', icon: '🌧️', short: 'Basılı tutunca nişangah yukarı tırmanır: fareyi aşağı çekerek dengele. Ctrl ile eğilmek tepmeyi azaltır. 15 metre altında.', len: '45 sn', dur: 45, fire: 'auto', hi: true, unit: '%', baseSpread: .1, crouch: true,
+{ id: 'spray', name: 'Sprey Kontrolü (Range Duvarı)', cat: 'oyun', icon: '🌧️', short: 'Valorant Range\'deki gibi duvara sprey at, mermi izleri kalır. Fareyi aşağı çekerek mermileri ilk merminin çevresinde, gövde genişliğinde tut. Ctrl/C ile eğil.', len: '45 sn', dur: 45, fire: 'auto', hi: true, unit: '%', baseSpread: FIRST, crouch: true, holes: true,
   goal: () => 55,
-  init(S) { S.d = { hit: 0, n: 0, head: 0, bursts: 0, firstMiss: 0, cr: 0, long: 0 }; S.ri = 0; S.lastShot = -1; this.place(S); lookAt(headPos(S.b, V1)); },
-  place(S) { if (S.b) rmTarget(S.b); const L = S.lvl; const b = makeBot(rnd(-3, 3), -(6 + L * .8)); b.hp = 1e9; b.v = L >= 6 ? .6 : 0; b.ox = b.x; addHits(b.parts); placeBot(b); S.b = b; },
+  init(S) {
+    S.d = { n: 0, in: 0, bursts: 0, long: 0, cr: 0, first: 0 }; S.D = 7 + .8 * S.lvl; S.bi = 0;
+    const w = box(30, 8, .5, 0, 4, -S.D - .25, this.WM || (this.WM = new THREE.MeshStandardMaterial({ color: '#7d8a99', roughness: .9 }))); w.userData = { part: 'wall' }; S.hits.push(w);
+    const mk = new THREE.Mesh(new THREE.RingGeometry(.05, .075, 24), new THREE.MeshBasicMaterial({ color: '#c8ff3a' })); mk.position.set(0, 1.45, -S.D + .01); env.add(mk);
+    lookAt(V1.set(0, 1.45, -S.D));
+  },
+  hole(S, p, first) { const H = this.H || (this.H = { g1: new THREE.CircleGeometry(.045, 12), g: new THREE.CircleGeometry(.035, 10), m1: new THREE.MeshBasicMaterial({ color: '#ffd23a' }), m: new THREE.MeshBasicMaterial({ color: '#0a0c10' }), rg: new THREE.RingGeometry(.24, .26, 40), rm: new THREE.MeshBasicMaterial({ color: '#c8ff3a', transparent: true, opacity: .8 }) }); const m = new THREE.Mesh(first ? H.g1 : H.g, first ? H.m1 : H.m); m.position.set(p.x, p.y, -S.D + .012); env.add(m); (S.marks = S.marks || []).push(m); },
   update(S, dt) {
-    const b = S.b; if (b.v) { if (Math.abs(b.x - b.ox) > 1) b.v = -b.v; b.x += b.v * dt; placeBot(b); }
-    if (!S.mdown && S.ri > 0 && S.t - S.lastShot > .12) { S.d.bursts++; if (S.ri > 14) S.d.long++; S.ri = 0; setTimeout(() => S && S.id === 'spray' && STATE === 'run' && !S.mdown && this.place(S), 350); }
+    if (!S.mdown && S.bi > 0 && S.t - S.lastShot > .15) {
+      S.d.bursts++; if (S.bi > 14) S.d.long++; S.bi = 0;
+      if (S.c0 && this.H) { const ring = new THREE.Mesh(this.H.rg, this.H.rm); ring.position.set(S.c0.x, S.c0.y, -S.D + .015); env.add(ring); S.marks.push(ring); }
+      const ms = S.marks || []; S.marks = []; later(() => { for (const m of ms) env.remove(m); }, 1.6);
+    }
     S.stat = (S.crouch > .5 ? 'eğik · ' : '') + S.d.bursts + ' sprey';
   },
   autoFire(S) {
-    const i = S.ri++; S.lastShot = S.t; const cr = S.crouch > .5, m = cr ? .7 : 1;
-    const r = fire(Math.min(i, 10) * .05 * m);
-    if (i < 12) { S.d.n++; if (cr) S.d.cr++; if (r.h && r.h.t === S.b) { S.d.hit++; if (r.h.part === 'head') S.d.head++; snd(r.h.part === 'head' ? 'head' : 'body'); hitMark(r.h.part === 'head'); } else if (i === 0) S.d.firstMiss++; }
-    const kp = (i < 1 ? .1 : i < 3 ? .38 : i < 9 ? .72 : .22) * m, ky = i >= 9 ? Math.sin(i * 1.1) * .55 * m : 0;
-    pitch = clamp(pitch + kp * D2R, -89 * D2R, 89 * D2R); yaw += ky * D2R;
-    S.score = Math.round(S.d.hit / Math.max(1, S.d.n) * 1000) / 10;
+    const cr = S.crouch > .5, r = rifle(S); if (r.i === 0) S.c0 = null; S.bi = r.i + 1;
+    if (!r.wall) return;
+    if (r.i === 0) { S.c0 = r.wall.clone(); if (Math.hypot(r.wall.x, r.wall.y - 1.45) < .2) S.d.first++; }
+    this.hole(S, r.wall, r.i === 0);
+    if (r.i < 12 && S.c0) { S.d.n++; if (cr) S.d.cr++; if (Math.hypot(r.wall.x - S.c0.x, r.wall.y - S.c0.y) < .25) S.d.in++; }
+    S.score = Math.round(S.d.in / Math.max(1, S.d.n) * 1000) / 10;
   },
   result(S) {
-    const d = S.d, acc = d.hit / Math.max(1, d.n), fb = [];
-    fb.push(acc > .55 ? ['Spreylerinin ilk 12 mermisinin %' + Math.round(acc * 100) + '\'i bottaydı. Geri tepmeyi iyi dengeliyorsun.'] : ['Spreylerinin ilk 12 mermisinin sadece %' + Math.round(acc * 100) + '\'i bottaydı. 3. mermiden sonra nişangah hızla tırmanır: fareyi ateşle aynı anda, sabit bir hızla aşağı çek.', 1]);
-    if (d.firstMiss > d.bursts * .3) fb.push([d.firstMiss + ' spreyin ilk mermisi ıskaydı. Kanaldan: sprey ancak ilk mermi isabet ettikten sonra mantıklı. İlk mermi tutmadıysa taramaya devam etme.', 1]);
-    fb.push(d.cr / Math.max(1, d.n) > .5 ? ['Spreylerin çoğunda eğildin. İlk mermi tuttuktan sonra yakın-orta mesafede doğru kullanım bu.'] : ['Ctrl (veya C) ile eğilmeyi dene: tepme yaklaşık %30 azalır. Ama sadece ilk mermi tuttuysa ya da rakip yakınsa; uzaktaki rakibe eğilip sprey atmak seni kolay hedef yapar.']);
-    if (d.long > 2) fb.push([d.long + ' kez 14 mermiden uzun taradın. Sprey ilerledikçe isabet düşer: kısa sprey at, bırak, toparla.', 1]);
-    return { rows: [['%' + f1(S.score), 'ilk 12 mermi isabeti'], ['%' + Math.round(d.head / Math.max(1, d.hit) * 100), 'kafa oranı'], [d.bursts, 'sprey'], ['%' + Math.round(d.cr / Math.max(1, d.n) * 100), 'eğilerek']], fb };
+    const d = S.d, acc = d.in / Math.max(1, d.n), fb = [];
+    fb.push(acc > .55 ? ['Spreylerinin ilk 12 mermisinin %' + Math.round(acc * 100) + '\'i ilk merminin çevresinde, gövde genişliğindeydi. Geri tepmeyi iyi dengeliyorsun.'] : ['Spreylerinin ilk 12 mermisinin sadece %' + Math.round(acc * 100) + '\'i gövde genişliğinde kaldı. 4. mermiden sonra Vandal hızla tırmanır: fareyi ateşle aynı anda, sabit bir hızla aşağı çek. 10. mermiden sonra sağa-sola savrulur, onu da yatayda düzelt.', 1]);
+    fb.push(d.cr / Math.max(1, d.n) > .5 ? ['Spreylerin çoğunda eğildin: tepme yaklaşık %20 azalır. Yakın-orta mesafede ilk mermi tuttuktan sonra doğru kullanım.'] : ['Ctrl (veya C) ile eğilmeyi dene: tepme yaklaşık %20 azalır. Ama uzaktaki rakibe eğilip sprey atmak seni kolay hedef yapar.']);
+    if (d.long > 2) fb.push([d.long + ' kez 14 mermiden uzun taradın. Sprey ilerledikçe isabet düşer: kısa sprey at, bırak, toparla. Kanaldan: sprey ancak ilk mermi tuttuysa mantıklı.', 1]);
+    return { rows: [['%' + f1(S.score), 'ilk 12 mermi gövdede'], [d.bursts, 'sprey'], ['%' + Math.round(d.cr / Math.max(1, d.n) * 100), 'eğilerek'], [f1(S.D) + ' m', 'mesafe']], fb };
   } },
-
-{ id: 'vertical', name: 'Dikey Hedefler (Düşen Rakip)', cat: 'takip', icon: '🪂', short: 'Rakipler yüksekten atlar ya da havaya sıçrar. Nişangahı aşağı-yukarı takip ettir, havadayken vur.', len: '60 sn', dur: 60, fire: 'tap', hi: true, unit: 'puan', baseSpread: .1,
+{ id: 'vertical', name: 'Dikey Hedefler (Düşen Rakip)', cat: 'takip', icon: '🪂', short: 'Rakipler yüksekten atlar ya da havaya sıçrar. Nişangahı aşağı-yukarı takip ettir, havadayken vur.', len: '60 sn', dur: 60, fire: 'tap', hi: true, unit: 'puan', baseSpread: FIRST,
   goal: L => 1800 + 150 * L,
   init(S) { S.d = { kills: 0, air: 0, hurt: 0, shots: 0, hits: 0 }; S.wait = .6; S.b = null; box(26, 5, 2, 0, 2.5, -15.2); lookAt(V1.set(0, 3, -13)); },
   update(S, dt) {
-    const b = S.b, g = 12 + .5 * S.lvl;
+    const b = S.b, g = 12;
     if (!b) { S.wait -= dt; if (S.wait <= 0) { const drop = Math.random() < .55; const nb = drop ? makeBot(rnd(-9, 9), -13.9, 5) : makeBot(rnd(-8, 8), -rnd(8, 12), 0); nb.vy = drop ? rnd(0, 1.5) : rnd(7.5, 9); nb.vz = drop ? rnd(1.5, 3) : 0; nb.land = null; nb.air = true; addHits(nb.parts); placeBot(nb); S.b = nb; } return; }
     if (b.air) { b.vy -= g * dt; b.y += b.vy * dt; b.z += b.vz * dt; if (b.y <= 0 && b.vy < 0) { b.y = 0; b.air = false; b.land = S.t; } placeBot(b); }
-    else if (S.t - b.land > .55 - .02 * S.lvl) { hurt(b); S.d.hurt++; S.score -= 50; rmTarget(b); S.b = null; S.wait = .4; toast('Yere indi ve vurdu', '#ff6b6b'); }
+    else if (S.t - b.land > eKill(S.lvl)) { hurt(b); S.d.hurt++; S.score -= 50; rmTarget(b); S.b = null; S.wait = .4; toast('Yere indi ve vurdu', '#ff6b6b'); }
     S.stat = S.d.kills + ' kill · ' + S.d.air + ' havada';
   },
   shot(S, r) { S.d.shots++; const b = S.b; if (b && r.h && r.h.t === b) { S.d.hits++; if (damage(b, r.h.part)) { const air = b.air; rmTarget(b); S.b = null; S.wait = .35; S.d.kills++; if (air) { S.d.air++; S.score += 150; toast('Havada +150', '#c8ff3a'); } else S.score += 100; } } },
@@ -858,6 +926,49 @@ const SCM = Object.fromEntries(SC.map(s => [s.id, s]));
 const ORDER = ['reaction', 'flick', 'pathing', 'doubletap', 'reflex', 'micro', 'track_smooth', 'track_reactive', 'track_accel', 'vertical', 'switching', 'hold', 'placement', 'panic', 'flash', 'peek', 'spray', 'counterstrafe', 'tapmove', 'duel', 'longstrafe', 'nomouse', 'botcount'];
 SC.sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
 
+
+/* ================= RANK TAHMİNİ =================
+   Seviye L, L. rank'ın rakiplerine karşılık gelir (Sv1 Demir … Sv9 Radyant). Bir senaryoda Sv L hedefini geçmek,
+   o rank'ın rakiplerini yenebildiğin anlamına gelir: z = (L-1) + skor/hedef (0-10 arası sürekli ölçek).
+   Tepki süresi ayrıca ölçeklenir: ~273 ms (ortalama insan) ≈ Altın 1, ~200 ms ≈ Radyant. Tahmindir, gerçek rank'ın yerine geçmez. */
+const rtZ = ms => clamp((310 - ms) / 12, 0, 9.6);
+function rankName(z) { if (z >= 8) return 'Radyant'; const i = clamp(Math.floor(z), 0, 7); return RANKS[i] + ' ' + (1 + Math.min(2, Math.floor((z - i) * 3))); }
+// ρ: bir alt rank'taki oyuncunun aynı seviyede hedefin ne kadarını yaptığı (simülasyondan). skor/hedef oranı ρ…1 arası, rank'ın içindeki yeri verir.
+function zOf(def, h) { if (def.noLvl) return rtZ(h.s); const g = def.goal(h.l), r = def.hi ? h.s / g : g / Math.max(1, h.s), rho = RHO[def.id] ?? .6; return clamp(h.l - 1 + clamp((r - rho) / (1 - rho), 0, 2), 0, 10); }
+function scZ(id) { const def = SCM[id], h = (DB.sc[id] || {}).hist || []; if (!h.length) return null; let w = 0, sum = 0, k = 1; for (let i = h.length - 1; i >= 0 && i >= h.length - 6; i--) { sum += zOf(def, h[i]) * k; w += k; k *= .6; } return sum / w; }
+const CATW = { flick: 1, mikro: 1, takip: 1, switch: .8, refleks: .6, placement: 1.4, hareket: 1.2, oyun: 1 };
+function rankEst() {
+  const cats = {}; let n = 0;
+  for (const s of SC) { const z = scZ(s.id); if (z == null) continue; n += Math.min(3, DB.sc[s.id].hist.length); (cats[s.cat] = cats[s.cat] || []).push(z); }
+  const cz = {}; let W = 0, Z = 0;
+  for (const c in cats) { cz[c] = cats[c].reduce((a, b) => a + b, 0) / cats[c].length; W += CATW[c]; Z += CATW[c] * cz[c]; }
+  const pr = DB.set.rank; if (pr >= 0) { const w0 = 4 / (1 + n / 6); W += w0; Z += w0 * (pr + .5); }
+  const nc = Object.keys(cz).length;
+  return { z: W ? Z / W : null, cz, n, nc, conf: n < 8 || nc < 4 ? 'düşük' : n < 25 || nc < 7 ? 'orta' : 'yüksek' };
+}
+function rankRecs(est) {
+  const z = est.z ?? 0, next = Math.min(9, Math.floor(z) + 1), out = [];
+  const cats = Object.keys(CATS).map(c => [c, est.cz[c]]).sort((a, b) => (a[1] ?? -1) - (b[1] ?? -1));
+  for (const [c, cz] of cats) {
+    if (out.length >= 3) break; if (cz != null && cz >= next) continue;
+    const list = SC.filter(s => s.cat === c && !s.noLvl && s.id !== 'botcount').map(s => [s, scZ(s.id)]).sort((a, b) => (a[1] ?? -1) - (b[1] ?? -1));
+    if (!list.length) continue; const [s, sz] = list[0], d = scd(s.id);
+    out.push({ s, c, cz, sz, lvl: d.lvl, need: next, goal: s.goal(Math.min(10, next)) });
+  }
+  return { next, out };
+}
+function renderRank() {
+  const est = rankEst(), el = $('#rankCard'); if (!el) return;
+  if (est.z == null) { el.innerHTML = `<div class="rk0"><b>Henüz tahmin yok.</b> Günlük antrenmanı bir kez bitir ya da Ayarlar'dan rankını seç. İlk tahmin birkaç oyundan sonra çıkar, oynadıkça netleşir.</div>`; return; }
+  const z = est.z, i = clamp(Math.floor(z), 0, 8), col = RCOL[i], sub = z >= 8 ? 1 : (z - i) * 3 % 1, rr = est.cz, R = rankRecs(est);
+  const nextName = R.next >= 9 ? 'Radyant üstü' : RANKS[R.next];
+  el.innerHTML = `<div class="rk-top" style="--rc:${col}"><div class="rk-badge">${esc(rankName(z))}</div><div class="rk-meta"><span class="tag">TAHMİNİ RANK · GÜVEN: ${est.conf.toLocaleUpperCase('tr-TR')} (${est.n} ölçüm, ${est.nc}/8 bölge)</span>
+    <div class="bar"><i style="width:${Math.round((z >= 8 ? 1 : sub) * 100)}%;background:${col}"></i></div><small>${z >= 8 ? 'Zirvedesin. Şimdi tutarlılık.' : 'Bir sonraki kademeye %' + Math.round((1 - sub) * 100) + ' kaldı'}</small></div></div>
+    <div class="rk-path"><h4>${esc(nextName)} için yol haritası</h4><p class="muted">Bir rank'a çıkmak, her bölgede o rank'ın rakiplerini yenebilmek demek. En çok puanı en zayıf bölgen getirir:</p>
+    <ol>${R.out.map(o => `<li><b>${o.s.icon} ${esc(o.s.name)}</b> <span class="muted">· ${esc(CATS[o.c].n)}: ${o.cz == null ? 'henüz ölçülmedi' : esc(rankName(o.cz))}</span><br><span>Hedef: <b>Seviye ${o.need} (${esc(lvRank(o.need))} rakipler)</b> ${o.s.unit === '%' ? '%' + f1(o.goal) : o.goal + ' ' + esc(o.s.unit)}. Şu anki seviyen: ${o.lvl}. Oyun seni oraya adım adım çıkarır.</span> <button class="btn sm" data-start="${o.s.id}">Oyna ›</button></li>`).join('') || '<li>Tüm bölgelerin bu rank\'ın üstünde. Tutarlılık için günlük antrenmana devam.</li>'}</ol>
+    <details><summary>Bu tahmin nasıl hesaplanıyor?</summary><p class="muted">Her seviye bir rank'ın rakiplerine göre ayarlı: rakibin tepki ve vurma süresi (Demir ~300/530 ms, Radyant ~200/310 ms), hareket hızı (düşük rank'lar yürür, yüksekler 5,4 m/s koşar ve ADAD yapar) ve aim senaryolarında o rank'taki modellenmiş oyuncunun skoru. Bir seviyenin hedefini geçtiğinde o rank'ın rakiplerini yenebiliyorsun demektir. Bölge tahmini son oyunlarının ağırlıklı ortalaması, genel tahmin de bölgelerin ağırlıklı ortalaması (placement ve hareket oyunda daha belirleyici olduğu için daha ağır). Gerçek rank takım oyunu, harita bilgisi ve iletişimle de belirlenir; bu sadece mekanik becerinin tahmini.</p></details></div>`;
+}
+
 /* ================= OTURUM ================= */
 let DQ = null; // günlük kuyruk
 let SENS = null; // sens testi
@@ -871,16 +982,16 @@ function startScenario(id, o = {}) {
   closeDetail(); flashOv(0);
   clearEnv(); for (const f of FXL) scene.remove(f.m); FXL.length = 0;
   const lvl = o.lvl || scd(id).lvl;
-  S = { id, def, lvl, t: 0, dur: o.dur ?? def.dur, score: 0, stat: '', hits: [], blockers: [], mdown: false, aimSpd: 0, mouseDelta: 0, move: def.move, bounds: def.bounds, baseSpread: def.baseSpread || 0, quiet: def.quiet, mult: o.mult || 1, o };
+  S = { id, def, lvl, t: 0, dur: o.dur ?? def.dur, score: 0, stat: '', hits: [], blockers: [], mdown: false, aimSpd: 0, mouseDelta: 0, tm: [], kp: 0, ky: 0, ri: 0, lastShot: -9, crouch: 0, move: def.move, bounds: def.bounds, baseSpread: def.baseSpread || 0, quiet: def.quiet, mult: o.mult || 1, o };
   P.x = 0; P.z = 0; P.vx = P.vz = 0; yaw = 0; pitch = 0; cam.position.set(0, 1.6, 0);
   def.init.call(def, S);
   $('#game').classList.add('on'); resize(); sizeXH();
-  $('#hName').textContent = def.name; $('#hLvl').textContent = def.noLvl ? CATS[def.cat].n : 'Seviye ' + lvl + ' · ' + CATS[def.cat].n;
-  $('#hScore').textContent = '0'; $('#hStat').textContent = ''; $('#cue').innerHTML = ''; $('#react').classList.toggle('on', id === 'reaction');
+  $('#hName').textContent = def.name; $('#hLvl').textContent = def.noLvl ? CATS[def.cat].n : 'Seviye ' + lvl + ' (' + lvRank(lvl) + ') · ' + CATS[def.cat].n;
+  $('#hScore').textContent = '0'; $('#hStat').textContent = ''; $('#cue').innerHTML = ''; $('#react').classList.remove('on');
   STATE = 'brief'; showBrief();
 }
 function showBrief() {
-  const def = S.def, g = G[S.def.id] || {}, dq = DQ ? `<div class="ct">GÜNLÜK ANTRENMAN · ${DQ.i + 1}/${DQ.list.length}</div>` : SENS ? `<div class="ct">SENS TESTİ · ${SENS.i + 1}/3</div>` : `<div class="ct">${esc(CATS[def.cat].n.toUpperCase())}${def.noLvl ? '' : ' · SEVİYE ' + S.lvl}</div>`;
+  const def = S.def, g = G[S.def.id] || {}, dq = DQ ? `<div class="ct">GÜNLÜK ANTRENMAN · ${DQ.i + 1}/${DQ.list.length}</div>` : SENS ? `<div class="ct">SENS TESTİ · ${SENS.i + 1}/3</div>` : `<div class="ct">${esc(UP(CATS[def.cat].n))}${def.noLvl ? '' : ' · SEVİYE ' + S.lvl}</div>`;
   const keysTxt = def.crouch ? 'Sol tık basılı: otomatik ateş · Ctrl veya C: eğil' : def.noMouse ? 'Fare kilitli · A / D: hareket · Sol tık: ateş' : def.move ? 'Fare: nişan · A / D: hareket · Sol tık: ateş' : def.fire === 'hold' ? 'Sol tıkı basılı tutarak takip et' : def.fire === 'auto' ? 'Sol tık basılı: otomatik ateş' : 'Sol tık: ateş';
   ov(`<div class="ovb">${dq}<h2>${def.icon} ${esc(def.name)}</h2><p>${esc(def.short)}</p>${def.id === 'hold' || def.id === 'duel' || def.id === 'flash' ? '<p class="pbn" style="margin-top:8px">🎧 Kulaklık tak: ayak sesleri 3D, botun gerçek konumundan geliyor. Önde, arkada, sağda, solda ve duvar arkasında farklı duyulur.</p>' : ''}
   <div class="fb">${(g.odak || []).slice(0, 3).map(x => `<div>${esc(x)}</div>`).join('')}</div>
@@ -910,20 +1021,32 @@ function finish() {
   const def = S.def; const r = def.result.call(def, S); const score = S.score;
   $('#react').classList.remove('on'); $('#cue').style.opacity = 0; fxc.clearRect(0, 0, fx.width, fx.height);
   if (SENS) { SENS.res[SENS.i] = { m: S.mult, s: score }; SENS.i++; if (SENS.i < 3) return startScenario('track_accel', { lvl: 5, dur: TEST ? 1 : 25, mult: SENS.ms[SENS.i] }); return sensResult(); }
-  const d = scd(def.id), lvl = S.lvl, prevBest = d.best[lvl], n = normOf(def, score, lvl);
+  const d = scd(def.id), lvl = S.lvl, prevBest = d.best[lvl], n = normOf(def, score, lvl), est0 = rankEst();
+  const same = d.hist.filter(h => h.l === lvl).slice(-5).map(h => h.s), prevAvg = same.length >= 2 ? same.reduce((a, b) => a + b, 0) / same.length : null;
   const isPB = prevBest == null || (def.hi ? score > prevBest : score < prevBest);
   if (isPB) d.best[lvl] = score;
   d.hist.push({ d: dayStr(), s: score, l: lvl, n: Math.round(n) }); if (d.hist.length > 60) d.hist.shift();
-  const g = def.goal(lvl), pass = def.hi ? score >= g : score <= g; let up = false;
-  if (pass && !def.noLvl && d.lvl === lvl && lvl < 10) { d.lvl = lvl + 1; up = true; }
+  if (DB.today.d !== dayStr()) DB.today = { d: dayStr(), sec: 0 }; DB.today.sec += S.t;
+  /* Uyarlanır zorluk (Challenge Point / %85 kuralı): hedefi rahat geçersen 2-3 basamak, geçersen 1 basamak yukarı;
+     iki kez üst üste hedefin %70'inin altında kalırsan 1 basamak aşağı. Böylece hep öğrenmenin en hızlı olduğu bölgede kalırsın. */
+  const g = def.goal(lvl), ratio = def.hi ? score / g : g / Math.max(1, score), pass = ratio >= 1; let up = 0, down = false;
+  if (!def.noLvl && d.lvl === lvl) {
+    if (pass) { d.lvl = Math.min(10, lvl + (ratio >= 1.5 ? 3 : ratio >= 1.2 ? 2 : 1)); up = d.lvl - lvl; d.low = 0; }
+    else if (ratio < .7) { d.low = (d.low || 0) + 1; if (d.low >= 2 && lvl > 1) { d.lvl = lvl - 1; down = true; d.low = 0; } }
+    else d.low = 0;
+  }
+  const est1 = rankEst(), dz = est0.z != null && est1.z != null ? est1.z - est0.z : null;
+  const trend = prevAvg != null && prevAvg !== 0 ? (def.hi ? (score - prevAvg) / Math.abs(prevAvg) : (prevAvg - score) / prevAvg) : null;
+  if (DB.today.sec > 1800) r.fb.push(['Bugün ' + Math.round(DB.today.sec / 60) + ' dakikadır çalışıyorsun. Araştırmalar kısa ve her güne yayılmış antrenmanın, tek seferde uzun antrenmandan daha kalıcı olduğunu gösteriyor. Yarın devam et.', 1]);
   if (DQ) { DQ.res.push({ id: def.id, s: score, unit: def.unit, n }); if (!DB.daily.done.includes(def.id)) DB.daily.done.push(def.id); }
   save();
-  const goalTxt = def.noLvl ? 'Hedef: ' + g + ' ' + def.unit + ' altı' : 'Seviye ' + lvl + ' hedefi: ' + g + (def.unit === '%' ? '%' : ' ' + def.unit);
+  const goalTxt = def.noLvl ? 'Hedef: ' + g + ' ' + def.unit + ' altı' : 'Seviye ' + lvl + ' (' + lvRank(lvl) + ') hedefi: ' + (def.unit === '%' ? '%' + f1(g) : g + ' ' + def.unit);
   const next = DQ ? (DQ.i + 1 < DQ.list.length ? `<button class="btn pri" data-a="dnext">Sıradaki: ${esc(SCM[DQ.list[DQ.i + 1]].name)} ›</button>` : `<button class="btn pri" data-a="ddone">Günü tamamla ✓</button>`) : `<button class="btn pri" data-a="restart">Tekrar oyna</button>`;
-  ov(`<div class="ovb"><div class="ct">${DQ ? 'GÜNLÜK ' + (DQ.i + 1) + '/' + DQ.list.length + ' · ' : ''}${esc(def.name.toUpperCase())}</div>
+  ov(`<div class="ovb"><div class="ct">${DQ ? 'GÜNLÜK ' + (DQ.i + 1) + '/' + DQ.list.length + ' · ' : ''}${esc(UP(def.name))}</div>
    <div class="big">${def.unit === '%' ? '%' + f1(score) : score}${def.unit !== '%' ? `<small style="font-size:20px;color:var(--mut)"> ${def.unit}</small>` : ''}</div>
-   <div class="pbn">${up ? '⬆ Seviye atladın! Seviye ' + lvl + ' → ' + (lvl + 1) + '. Kolaylaştıkça zorlaştırıyoruz.' : isPB && prevBest != null ? '★ Bu seviyedeki en iyi sonucun' : prevBest != null ? 'Bu seviyede en iyin: ' + prevBest : ''}</div>
-   <p class="muted" style="margin-top:4px">${goalTxt}${pass ? ' ✓' : ''}</p>
+   <div class="pbn">${up ? '⬆ Seviye ' + lvl + ' → ' + d.lvl + ' (' + lvRank(d.lvl) + ' rakipler)' + (up > 1 ? '. Hedefi rahat geçtin, ' + up + ' basamak atladın.' : '. Kolaylaştıkça zorlaştırıyoruz.') : down ? '↘ Seviye ' + lvl + ' → ' + d.lvl + '. İki kez hedefin çok altında kaldın: öğrenme, başarı oranı %70-85 civarındayken en hızlı. Temeli burada oturt.' : isPB && prevBest != null ? '★ Bu seviyedeki en iyi sonucun' : prevBest != null ? 'Bu seviyede en iyin: ' + prevBest : ''}</div>
+   <p class="muted" style="margin-top:4px">${goalTxt}${pass ? ' ✓' : ''}${trend != null ? ' · son oyunlarına göre <b style="color:' + (trend >= 0 ? 'var(--ac)' : '#ffb547') + '">' + (trend >= 0 ? '+' : '') + Math.round(trend * 100) + '%</b>' : ''}</p>
+   ${est1.z != null ? `<p class="muted">Tahmini rank: <b style="color:${RCOL[clamp(Math.floor(est1.z), 0, 8)]}">${rankName(est1.z)}</b>${dz != null && Math.abs(dz) >= .005 ? ' <span style="color:' + (dz > 0 ? 'var(--ac)' : '#ffb547') + '">(' + (dz > 0 ? '+' : '') + Math.round(dz * 100) + ' puan)</span>' : ''}</p>` : ''}
    <div class="rows">${r.rows.map(x => `<div><b>${esc(x[0])}</b><span>${esc(x[1])}</span></div>`).join('')}</div>
    <div class="fb">${r.fb.map(x => `<div class="${x[1] ? 'w' : ''}">${esc(x[0])}</div>`).join('')}</div>
    <div class="acts">${next}${DQ ? '<button class="btn" data-a="restart">Tekrar</button>' : ''}<button class="btn" data-a="guide">📖 Rehber</button><button class="btn ghost" data-a="quit">${DQ ? 'Günlüğü bırak' : 'Çık'}</button></div></div>`);
@@ -953,10 +1076,10 @@ document.addEventListener('mousemove', e => {
 document.addEventListener('mousedown', e => {
   if (STATE !== 'run' || !S || e.button !== 0) return;
   S.mdown = true; const def = S.def;
-  if (def.fire === 'tap') { if (S.cd > 0) return; S.cd = .09; const r = def.id === 'reaction' ? {} : fire(); def.shot && def.shot.call(def, S, r); }
+  if (def.fire === 'tap') { if (S.cd > 0) return; S.cd = .09; const r = fire(); def.shot && def.shot.call(def, S, r); }
 });
 document.addEventListener('mouseup', e => { if (e.button === 0 && S) S.mdown = false; });
-document.addEventListener('keydown', e => { if (STATE === 'run' || STATE === 'count') { keys[e.code] = true; if (['Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyC', 'ControlLeft', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); } if (e.key === 'Escape') { if (STATE === 'brief' || STATE === 'done') exitGame(); else if ($('#detail').classList.contains('on')) closeDetail(); } });
+document.addEventListener('keydown', e => { if (STATE === 'run' || STATE === 'count') { keys[e.code] = true; if (['Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyC', 'ControlLeft', 'ShiftLeft', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); } if (e.key === 'Escape') { if (STATE === 'brief' || STATE === 'done') exitGame(); else if ($('#detail').classList.contains('on')) closeDetail(); } });
 document.addEventListener('keyup', e => { keys[e.code] = false; });
 window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 
@@ -967,22 +1090,27 @@ function frame(now) {
   const dt = Math.min(.05, (now - lastT) / 1000 || 0); lastT = now;
   if (!$('#game').classList.contains('on')) return;
   fxc.clearRect(0, 0, fx.width, fx.height);
-  if (S && STATE === 'run') {
-    S.t += dt; S.cd = (S.cd || 0) - dt;
-    const da = Math.hypot((yaw - prevY) * R2D, (pitch - prevP) * R2D); S.aimSpd = S.aimSpd * .5 + (da / Math.max(dt, .001)) * .5;
-    if (S.move) moveUpdate(dt);
-    if (S.def.crouch) S.crouch = approach(S.crouch || 0, keys.ControlLeft || keys.ControlRight || keys.KeyC ? 1 : 0, 7 * dt);
-    cam.position.set(P.x, 1.6 - (S.crouch || 0) * .42, P.z);
-    S.def.update.call(S.def, S, dt);
-    if (S.def.fire === 'auto' && S.mdown && STATE === 'run' && (S.cd || 0) <= 0) { S.cd = .1; S.def.autoFire.call(S.def, S); }
-    S.mouseDelta = 0;
-    if (S.dur && S.t >= S.dur) finish();
-    if (S && S.def.draw) S.def.draw.call(S.def, S, dt);
-  }
+  if (S && STATE === 'run') { tick(dt); if (S && STATE === 'run' && S.def.draw) S.def.draw.call(S.def, S, dt); }
   prevY = yaw; prevP = pitch;
-  if (S) { cam.rotation.set(pitch, yaw, 0); cam.updateMatrixWorld(); updListener(); if (STATE === 'run') { $('#hTime').textContent = S.hudTime || (S.dur ? fmtT(Math.max(0, S.dur - S.t)) : ''); const sc = S.def.unit === '%' ? '%' + f1(S.score) : S.score; $('#hScore').textContent = sc; $('#hStat').textContent = S.stat || ''; } }
+  if (S) { camSync(); updListener(); if (STATE === 'run') { $('#hTime').textContent = S.hudTime || (S.dur ? fmtT(Math.max(0, S.dur - S.t)) : ''); const sc = S.def.unit === '%' ? '%' + f1(S.score) : S.score; $('#hScore').textContent = sc; $('#hStat').textContent = S.stat || ''; } }
   fxUpdate(dt);
   renderer.render(scene, cam);
+}
+function camSync() { cam.rotation.set(pitch + KP(), yaw + KY(), 0); cam.updateMatrixWorld(); }
+function tick(dt) {
+  S.t += dt; S.cd = (S.cd || 0) - dt;
+  if (S.tm.length) { const due = S.tm.filter(x => x.t <= S.t); if (due.length) { S.tm = S.tm.filter(x => x.t > S.t); for (const x of due) { x.fn(); if (!S || STATE !== 'run') return; } } }
+  const da = Math.hypot((yaw - prevY) * R2D, (pitch - prevP) * R2D); S.aimSpd = S.aimSpd * .5 + (da / Math.max(dt, .001)) * .5;
+  if (S.move) moveUpdate(dt);
+  S.crouch = S.def.crouch ? approach(S.crouch, keys.ControlLeft || keys.ControlRight || keys.KeyC ? 1 : 0, 7 * dt) : 0;
+  cam.position.set(P.x, 1.6 - S.crouch * .42, P.z);
+  if ((S.kp || S.ky) && S.t - S.lastShot > FIRE_DT * 1.4) { const k = Math.exp(-dt / .09); S.kp *= k; S.ky *= k; if (Math.abs(S.kp) < .01) S.kp = 0; if (Math.abs(S.ky) < .01) S.ky = 0; }
+  camSync();
+  S.def.update.call(S.def, S, dt);
+  if (!S || STATE !== 'run') return;
+  if (S.def.fire === 'auto' && S.mdown && (S.cd || 0) <= 0) { S.cd = FIRE_DT; S.def.autoFire.call(S.def, S); }
+  S.mouseDelta = 0;
+  if (S.dur && S.t >= S.dur) finish();
 }
 const fmtT = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 function resize() {
@@ -1003,7 +1131,7 @@ function catScores() {
 function dailyPlan() {
   const di = dayIndex();
   const list = [['reaction'], ['tapmove', 40], ['flick', 50], ['micro', 50], [['track_smooth', 'track_reactive', 'track_accel', 'vertical'][di % 4], 50], ['switching', 50], [['hold', 'placement', 'panic'][di % 3]], [['counterstrafe', 'duel', 'longstrafe', 'nomouse', 'doubletap'][di % 5], 50], [['flash', 'peek', 'spray'][di % 3], 45]];
-  const cs = catScores(); let weak = null, wv = 101; for (const c in cs) if (cs[c] != null && cs[c] < wv) { wv = cs[c]; weak = c; }
+  const cs = rankEst().cz; let weak = null, wv = 99; for (const c in cs) if (cs[c] < wv) { wv = cs[c]; weak = c; }
   if (weak) { const cand = SC.filter(s => s.cat === weak && !list.some(l => l[0] === s.id) && s.id !== 'botcount' && s.id !== 'reaction'); if (cand.length) list.push([cand[di % cand.length].id, 45, 'weak']); }
   return list;
 }
@@ -1053,13 +1181,27 @@ function sensResult() {
   STATE = 'done';
 }
 
+
+/* ================= BİLİMSEL TEMEL ================= */
+const SCIENCE = [
+  { i: '🎯', h: 'Zorluk hep senin seviyende', p: 'Motor öğrenmede en hızlı ilerleme, görev ne çok kolay ne çok zorken olur (Challenge Point çerçevesi, Guadagnoli ve Lee 2004). Öğrenme algoritmaları üzerine yapılan bir çalışma, en verimli zorluğun yaklaşık %85 başarı olduğunu hesapladı. Bu oran insanlar için kesin değil, sadece yaklaşık bir yön veriyor.', u: 'Hedefi geçince seviye 1 basamak, rahat geçince 2-3 basamak artar. İki kez üst üste hedefin %70\'inin altında kalırsan 1 basamak düşer. Böylece her oyun seni zorlar ama ezmez.', src: [['Challenge point framework', 'https://en.wikipedia.org/wiki/Challenge_point_framework'], ['Wilson ve ark. 2019, The Eighty Five Percent Rule (Nature Communications)', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC6831579']] },
+  { i: '📅', h: 'Kısa ve her gün', p: '63 çalışmayı birleştiren bir meta-analiz, aralıklı (dağıtılmış) pratiğin tek seferde yığılmış pratikten belirgin şekilde daha iyi performans getirdiğini buldu (etki büyüklüğü 0,46). Bazı yeni çalışmalar seri hareketlerde tersini de gösterdi, yani bu bir eğilim, mutlak kural değil.', u: 'Günlük antrenman ~10-12 dakika. Bir günde 30 dakikayı geçince sonuç ekranı yarına bırakmanı önerir. Seri sayacı her gün az çalışmayı ödüllendirir.', src: [['Donovan ve Radosevich 1999, aralıklı ve yığılmış pratik meta-analizi', 'https://www.gwern.net/docs/spaced-repetition/1999-donovan.pdf']] },
+  { i: '🔀', h: 'Karışık sıra', p: 'Aynı hareketi bloklar halinde tekrar etmek o an daha iyi hissettirir. Farklı becerileri karışık sırayla çalışmak ise o an daha zor gelir ama kalıcılığı ve aktarımı artırır (bağlamsal girişim etkisi, Shea ve Morgan 1979).', u: 'Günlük plan flick, mikro, takip, switching, placement, hareket ve oyun mekaniğini tek seansta karıştırır. Takip, placement ve hareket bölümleri her gün değişir. Ayrıca en zayıf bölgenden bir senaryo eklenir.', src: [['Shea ve Morgan 1979, bağlamsal girişim etkisi (J. Exp. Psychol.)', '']] },
+  { i: '🎮', h: 'Sadece oyunda karşına çıkan durumlar', p: 'Aim trainer\'ların ölçüm aracı olarak güvenilir olduğu gösterildi. Ama aim trainer çalışmasının maç performansını artırdığını kanıtlayan kontrollü bir deney henüz yok. Genel antrenmandan spora aktarım iddiaları da kanıtlanmış değil. Beceri, en çok çalıştığın duruma benzeyen durumlara aktarılır.', u: 'Bu yüzden havada top, parlayan hedef, yapay uyarı halkası yok. Hedefler yerde ya da kutu üstünde duran rakipler. Hızlar Valorant\'takiyle aynı: koşu 5,4 m/s, yürüme ~3,3 m/s, isabet eşiği hızın %27,5\'i. Silah Vandal: kafa tek, gövde 4 mermi, saniyede 9,75 mermi. Antrenmandan sonra 3 Deathmatch önerilir ki aktarım oyunda tamamlansın.', src: [['KovaaK\'s güvenilirlik pilot çalışması (2024)', 'https://www.ncbi.nlm.nih.gov/pmc/articles/PMC10925653/'], ['Valorant Vandal ve hız değerleri (Fandom)', 'https://valorant.fandom.com/wiki/Vandal'], ['Vandal hasar ve atış hızı (Liquipedia)', 'https://liquipedia.net/valorant/Vandal'], ['Hareket isabet eşiği %27,5 (topluluk rehberi)', 'https://boostpirate.com/guides/valorant-movement-guide']] },
+  { i: '🔕', h: 'Az ve özet geri bildirim', p: 'Hareket sırasında sürekli geri bildirim (örneğin hedef üstündeyken parlayan kafa) o anki performansı yükseltir ama sen ona bağımlı olursun ve geri bildirim yokken düşersin (rehberlik hipotezi, Salmoni, Schmidt ve Walter 1984).', u: 'Oyun içinde sadece Valorant\'ta da olan geri bildirim var: vuruş sesi, kafa sesi, ölüm. Analiz (geçme mi kısa kalma mı, geride mi önde mi) tur sonunda özet olarak gelir.', src: [['Salmoni, Schmidt ve Walter 1984, rehberlik hipotezi (Psychological Bulletin)', '']] },
+  { i: '👁️', h: 'Dikkat hedefte, bileğinde değil', p: 'Dikkati vücut hareketine değil hareketin sonucuna vermek (dış odak) birçok sporda öğrenmeyi artırıyor (OPTIMAL teorisi, Wulf ve Lewthwaite 2016). Dürüst olmak gerekirse Aim Lab\'de yapılan bir deney bu etkiyi bulamadı.', u: 'Oyun içindeki "odak" ipuçları hep dışarıyı gösterir: nişangahı kenara koy, kafa hizasında tut, rakip durunca vur. Teknik açıklamalar (kol, bilek) rehberde, oyun öncesinde.', src: [['Wulf ve Lewthwaite 2016, OPTIMAL teorisi', 'https://pubmed.ncbi.nlm.nih.gov/26833314/'], ['Lamers ve O\'Connor 2023, Aim Lab\'de dikkat odağı (PLOS ONE)', 'https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0288937']] },
+  { i: '📈', h: 'Gelişimini görmek', p: 'Başaracağına dair beklentinin artması ve seçim özgürlüğü, öğrenmeyi kendi başına iyileştiriyor (OPTIMAL teorisinin diğer iki ayağı).', u: 'Her oyundan sonra son oyunlarına göre değişimin (%), tahmini rank değişimin ve seviye ilerlemen gösterilir. Senaryoları ve seviyeyi istediğin gibi seçebilirsin. Günlük plan sadece bir öneri.', src: [['Wulf ve Lewthwaite 2021, OPTIMAL güncel değerlendirme', 'https://gwulf.faculty.unlv.edu/wp-content/uploads/2021/11/Wulf_Lewthwaite_OPTIMAL_Current_Directions_2021.pdf']] },
+  { i: '😴', h: 'Uyku ve yorgunluk', p: 'Uykunun motor beceriyi kendi başına artırıp artırmadığı tartışmalı. Bir kısım çalışma uykunun sadece unutmayı engellediğini gösteriyor. Yorgunken yapılan tekrar ise hem performansı hem öğrenmeyi düşürür.', u: 'Günün ilk testi olan Tepki Süresi kendi ortalamanla karşılaştırılır. %8\'den yavaşsan hafif bir gün geçirmen önerilir. Gelişimini aynı günün içinde değil, günler arasında ölç.', src: [['Rickard ve ark. 2008, uyku ve motor öğrenme', 'https://mechanism.ucsd.edu/bill/teaching/f16/cogs200/2008%20-%20Rickard%20et%20al%20-%20sleep%20and%20motor%20learning.pdf']] },
+  { i: '🏅', h: 'Rank tahmini nasıl yapılıyor?', p: 'Riot\'a göre ortalama bir insanın tepki süresi ~247 ms. Ortalama Valorant rankı Gümüş 3 ile Altın arasında. Tracker verilerinde kafa vuruş oranı Demir\'de ~%12, Radyant\'ta ~%31. Aim trainer skorunu rank\'a bağlayan resmi bir veri seti yok. Bu yüzden tahmin, seviyeleri rank\'ların rakip davranışına (tepki süresi, hız, hareket) göre ayarlayıp hangi rank\'ın rakiplerini yenebildiğine bakarak yapılıyor.', u: 'Seviye 1 = Demir rakipleri … Seviye 9 = Radyant rakipleri. Bir seviyenin hedefini geçtiğinde o rank\'ı yenebiliyorsun demektir. Tahmin her oyunla güncellenir ve ne kadar emin olduğunu da söyler.', src: [['Riot: Peeker\'s advantage ve tepki süresi', 'https://playvalorant.com/en-us/news/game-updates/04-on-peeker-s-advantage-ranked'], ['Tracker.gg: rank\'a göre kafa vuruş oranı', 'https://tracker.gg/valorant/articles/is-your-headshot-rate-actually-good-for-your-rank'], ['Ortalama Valorant rankı', 'https://earlygame.com/valorant/average-rank']] },
+];
+
 /* ================= ARAYÜZ ================= */
 function alertBox(t) { const d = $('#detailBody'); d.innerHTML = `<button class="dx" data-x>×</button><h2 style="margin-bottom:10px">Fare gerekli</h2><p>${esc(t)}</p>`; $('#detail').classList.add('on'); }
 function lastOf(id) { const h = scd(id).hist; return h.length ? h[h.length - 1] : null; }
 function card(s) {
   const d = scd(s.id), l = lastOf(s.id), c = CATS[s.cat].c, best = d.best[d.lvl] ?? d.best[d.lvl - 1];
-  return `<button class="card" style="--c:${c}" data-open="${s.id}"><span class="ct">${s.icon} ${esc(CATS[s.cat].n.toUpperCase())}</span><h3>${esc(s.name)}</h3><p>${esc(s.short)}</p>
-  <span class="cm"><span>⏱ <b>${esc(s.len)}</b></span>${s.noLvl ? '' : `<span class="lv">Sv ${d.lvl}</span>`}${l ? `<span>son <b>${s.unit === '%' ? '%' + f1(l.s) : l.s}</b></span>` : '<span>henüz oynanmadı</span>'}</span></button>`;
+  return `<button class="card" style="--c:${c}" data-open="${s.id}"><span class="ct">${s.icon} ${esc(UP(CATS[s.cat].n))}</span><h3>${esc(s.name)}</h3><p>${esc(s.short)}</p>
+  <span class="cm"><span>⏱ <b>${esc(s.len)}</b></span>${s.noLvl ? '' : `<span class="lv">Sv ${d.lvl} · ${lvRank(d.lvl)}</span>`}${l ? `<span>son <b>${s.unit === '%' ? '%' + f1(l.s) : l.s}</b></span>` : '<span>henüz oynanmadı</span>'}</span></button>`;
 }
 function renderHome() {
   const e = DB.set.dpi * DB.set.sens;
@@ -1073,8 +1215,9 @@ function renderHome() {
   <button class="btn pri wide" id="dStart">${todayDone ? '✓ Bugün tamamlandı · tekrar yap' : done.length && !all ? 'Kaldığın yerden devam et ›' : 'Günlük antrenmanı başlat ›'}</button>
   <p class="note">Sıra kanaldaki önerilen düzende: tepki ölçümü → hareketli ısınma → flick → mikro → takip → switching → placement → hareket. Takip, placement ve hareket bölümleri her gün değişir.</p>`;
   $('#dStart').onclick = startDaily;
-  const cs = catScores(); const vals = Object.values(cs).filter(v => v != null); const mn = vals.length > 1 ? Math.min(...vals) : null;
-  $('#profile').innerHTML = Object.entries(CATS).map(([k, c]) => `<div class="pb ${cs[k] != null && cs[k] === mn ? 'weak' : ''}"><b>${esc(c.n)}<span>${cs[k] == null ? '–' : Math.round(cs[k])}</span></b><div class="bar"><i style="width:${cs[k] || 0}%;background:${c.c}"></i></div><small>${cs[k] == null ? 'henüz veri yok' : 'seviye ve son skorlarına göre'}</small></div>`).join('');
+  const cs = rankEst().cz; const vals = Object.values(cs); const mn = vals.length > 1 ? Math.min(...vals) : null;
+  $('#profile').innerHTML = Object.entries(CATS).map(([k, c]) => `<div class="pb ${cs[k] != null && cs[k] === mn ? 'weak' : ''}"><b>${esc(c.n)}<span style="color:${cs[k] == null ? 'inherit' : RCOL[clamp(Math.floor(cs[k]), 0, 8)]}">${cs[k] == null ? '–' : esc(rankName(cs[k]))}</span></b><div class="bar"><i style="width:${(cs[k] || 0) * 10}%;background:${c.c}"></i></div><small>${cs[k] == null ? 'henüz ölçülmedi' : cs[k] === mn ? 'en zayıf bölgen: en çok buradan kazanırsın' : 'son oyunlarına göre'}</small></div>`).join('');
+  renderRank();
   $('#homeCards').innerHTML = ['flick', 'micro', 'track_accel', 'switching', 'hold', 'placement', 'counterstrafe', 'duel'].map(id => card(SCM[id])).join('');
 }
 let chip = 'all';
@@ -1083,15 +1226,16 @@ function renderList() {
   $('#allCards').innerHTML = SC.filter(s => chip === 'all' || s.cat === chip).map(card).join('');
 }
 function renderRules() { $('#rules').innerHTML = RULES.map(r => `<div class="rule"><h3>${r.i} ${esc(r.h)}</h3><p>${esc(r.p)}</p><a href="https://www.youtube.com/watch?v=${r.yt}" target="_blank" rel="noopener">▶ ${esc(YT[r.yt] || 'Videoyu izle')}</a></div>`).join(''); }
-function renderAll() { renderHome(); renderList(); renderRules(); }
+function renderScience() { $('#science').innerHTML = SCIENCE.map(r => `<div class="rule"><h3>${r.i} ${esc(r.h)}</h3><p>${esc(r.p)}</p><p class="muted" style="margin-top:6px"><b>Sitede:</b> ${esc(r.u)}</p>${(r.src || []).map(x => x[1] ? `<a href="${x[1]}" target="_blank" rel="noopener">↗ ${esc(x[0])}</a>` : `<span class="muted">· ${esc(x[0])}</span>`).join('<br>')}</div>`).join(''); }
+function renderAll() { renderHome(); renderList(); renderRules(); renderScience(); }
 
 function openDetail(id) {
   const s = SCM[id], g = G[id] || {}, d = scd(id), c = CATS[s.cat].c;
   const hist = d.hist.slice(-20), mx = Math.max(1, ...hist.map(h => h.n));
   const li = a => (a || []).map(x => `<li>${esc(x)}</li>`).join('');
   $('#detailBody').innerHTML = `<button class="dx" data-x aria-label="Kapat">×</button>
-  <div class="dh" style="--c:${c}"><div class="ic">${s.icon}</div><div><div class="ct">${esc(CATS[s.cat].n.toUpperCase())} · ${esc(s.len.toUpperCase())}</div><h2>${esc(s.name)}</h2></div></div>
-  <div class="dstart">${s.noLvl ? '' : `<div class="lvsel">Seviye <button data-lv="-1">−</button><b id="lvv">${d.lvl}</b><button data-lv="1">+</button></div>`}<span class="sp muted">${s.noLvl ? '' : 'Hedef: ' + s.goal(d.lvl) + (s.unit === '%' ? '%' : ' ' + s.unit) + '. Hedefe ulaşınca seviye kendiliğinden artar.'}</span><button class="btn pri" data-start="${id}">🎯 Başla</button></div>
+  <div class="dh" style="--c:${c}"><div class="ic">${s.icon}</div><div><div class="ct">${esc(UP(CATS[s.cat].n))} · ${esc(UP(s.len))}</div><h2>${esc(s.name)}</h2></div></div>
+  <div class="dstart">${s.noLvl ? '' : `<div class="lvsel">Seviye <button data-lv="-1">−</button><b id="lvv">${d.lvl}</b><button data-lv="1">+</button></div>`}<span class="sp muted">${s.noLvl ? '' : 'Seviye ' + d.lvl + ' = ' + lvRank(d.lvl) + ' rakipler. Hedef: ' + (s.unit === '%' ? '%' + f1(s.goal(d.lvl)) : s.goal(d.lvl) + ' ' + s.unit) + '. Hedefi geçince seviye artar, iki kez çok altında kalırsan bir düşer.'}</span><button class="btn pri" data-start="${id}">🎯 Başla</button></div>
   ${hist.length ? `<div class="gs"><h4>Son ${hist.length} deneme</h4><div class="spark">${hist.map((h, i) => `<i class="${i === hist.length - 1 ? 'l' : ''}" style="height:${Math.max(6, h.n / mx * 100)}%" title="${h.d} · ${h.s}"></i>`).join('')}</div></div>` : ''}
   <div class="gs"><h4>Ne işe yarar?</h4><p>${esc(g.ne || s.short)}</p></div>
   <div class="gs"><h4>Nasıl yapılır?</h4><ol>${li(g.nasil)}</ol></div>
@@ -1110,6 +1254,7 @@ $('#detail').addEventListener('click', e => {
 document.addEventListener('click', e => {
   const o = e.target.closest('[data-open]'); if (o) return openDetail(o.dataset.open);
   const g = e.target.closest('[data-go]'); if (g) return showView(g.dataset.go);
+  const st = e.target.closest('[data-start]'); if (st && !e.target.closest('#detail')) return startScenario(st.dataset.start);
   const c = e.target.closest('[data-chip]'); if (c) { chip = c.dataset.chip; renderList(); }
 });
 function showView(v) { $$('.view').forEach(x => x.classList.toggle('on', x.id === 'v-' + v)); $$('#nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); scrollTo({ top: 0, behavior: 'smooth' }); }
@@ -1118,7 +1263,8 @@ $('#nav').addEventListener('click', e => { const b = e.target.closest('[data-v]'
 /* Ayarlar */
 function bindSettings() {
   const st = DB.set;
-  $('#sDpi').value = st.dpi; $('#sSens').value = st.sens; $('#sRaw').checked = st.raw;
+  $('#sDpi').value = st.dpi; $('#sSens').value = st.sens; $('#sRaw').checked = st.raw; $('#sRank').value = String(st.rank);
+  $('#sRank').onchange = () => { st.rank = +$('#sRank').value; for (const sc of SC) { const d = scd(sc.id); if (!d.hist.length) d.lvl = st.rank >= 0 ? st.rank + 1 : 1; } save(); renderAll(); };
   $('#dpiQuick').innerHTML = [400, 800, 1200, 1600, 3200].map(v => `<button data-dpi="${v}">${v}</button>`).join('') + '<span style="flex:1"></span>' + ['-0.02', '+0.02'].map(v => `<button data-sd="${v}">sens ${v.replace('.', ',')}</button>`).join('');
   const upd = () => {
     const e = st.dpi * st.sens, cm = cm360();
@@ -1145,7 +1291,7 @@ function bindSettings() {
   // görünüm
   const seg = $('#enemySeg'); const segU = () => $$('#enemySeg button').forEach(b => b.classList.toggle('on', b.dataset.c === st.enemy)); segU();
   seg.onclick = e => { const b = e.target.closest('button'); if (!b) return; st.enemy = b.dataset.c; applyEnemyColor(); save(); segU(); };
-  $('#vV').value = st.vol; $('#vVv').textContent = Math.round(st.vol * 100) + '%'; $('#vV').oninput = () => { st.vol = +$('#vV').value; $('#vVv').textContent = Math.round(st.vol * 100) + '%'; save(); snd('head'); };
+  $('#vV').value = st.vol; $('#vVv').textContent = '%' + Math.round(st.vol * 100); $('#vV').oninput = () => { st.vol = +$('#vV').value; $('#vVv').textContent = '%' + Math.round(st.vol * 100); save(); snd('head'); };
   $('#sndTest').onclick = () => { const a = ac(); if (!a) return; updListener(new THREE.Vector3(0, 1.6, 0), new THREE.Quaternion());
     const dirs = [['Ön', 0], ['Sağ ön', 45], ['Sağ', 90], ['Sağ arka', 135], ['Arka', 180], ['Sol arka', 225], ['Sol', 270], ['Sol ön', 315]]; let i = 0;
     const nx = () => { if (i >= dirs.length) { $('#sndOut').textContent = 'Bitti. Yönleri doğru duyduysan hazırsın.'; return; } const [n, d] = dirs[i++]; $('#sndOut').textContent = '🔊 ' + n; const r = d * D2R; for (let k = 0; k < 4; k++) setTimeout(() => snd('step', 0, 1.2, new THREE.Vector3(Math.sin(r) * 6 + (k % 2 ? .12 : -.12), .05, -Math.cos(r) * 6)), k * 300); setTimeout(nx, 1700); }; nx(); };
@@ -1163,5 +1309,6 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.se
 /* test kancaları */
 window.__kh = {
   DB, SC, start: startScenario, finish, daily: startDaily, sens: startSensTest, get S() { return S }, get STATE() { return STATE },
-  aim(y, p) { yaw = y * D2R; pitch = p * D2R; }, aimAt(v) { lookAt(v) }, headOf: b => headPos(b, new THREE.Vector3()), click() { document.dispatchEvent(new MouseEvent('mousedown', { button: 0 })); document.dispatchEvent(new MouseEvent('mouseup', { button: 0 })); }, go() { lock(); }, keys
+  aim(y, p) { yaw = y * D2R; pitch = p * D2R; }, get yaw() { return yaw * R2D }, get pitch() { return pitch * R2D }, get P() { return P },
+  tick(dt) { if (S && STATE === 'run') { tick(dt); scene.updateMatrixWorld(); prevY = yaw; prevP = pitch; if (S) camSync(); } }, run() { if (STATE === 'brief') { ovOff(); STATE = 'run'; } }, down(v) { if (S) { if (v) document.dispatchEvent(new MouseEvent('mousedown', { button: 0 })); else S.mdown = false; } }, aimAt(v) { lookAt(v) }, headOf: b => headPos(b, new THREE.Vector3()), click() { document.dispatchEvent(new MouseEvent('mousedown', { button: 0 })); document.dispatchEvent(new MouseEvent('mouseup', { button: 0 })); }, go() { lock(); }, keys
 };

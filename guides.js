@@ -33,7 +33,7 @@ export const G = {
 flick: {
   ne: 'Flick, nişangahı bir noktadan diğerine tek ve hızlı bir hareketle taşımaktır. Ani çıkan rakiplerde ve aynı anda birden fazla rakiple kapışırken hedefe gitmenin en hızlı yolu budur. Ama işin zor kısmı fareyi hareket ettirmek değil, onu durdurmaktır (durdurma gücü). Çoğu oyuncu hedefe gelince kolunu kilitleyerek fareyi bir anda durdurmaya çalışır. Bu, nişangahı sektirir ve kolu kastığı için flick bitince takip ya da küçük düzeltme yapamaz hale gelirsin. Bu senaryo sana "gerilim bırakma" (tension release) tekniğini öğretir: Hareketin başında kolunu hafifçe kasıp hız üretirsin, hedefe yaklaştıkça bilerek gevşersin ve fareyi kolun değil mousepad\'in sürtünmesi durdurur.',
   nasil: [
-    'Ekranda geniş bir alana tek tek hedef çıkar. 60 saniye boyunca olabildiğince çok hedef vur.',
+    'Rakipler geniş bir alanda tek tek belirir: yerde, kutu üstünde ya da yüksek bir platformda. 60 saniye boyunca olabildiğince çok kafa vur. Gövde vuruşu sayılmaz.',
     'Hedef belirdiği an gözünü ona çevir (1. aşama: fark et).',
     'Nişangahının hedefe ne kadar uzak olduğunu bir an ölç (2. aşama). Çoğu oyuncu bu adımı atlar, bu yüzden flick\'leri dağılır.',
     'Kolunu yaklaşık %20 güçle kasarak hareketi başlat. Uzak hedeflere bilekle değil kolla git: mesafe büyüdükçe kullanılan eklem de büyür (3. aşama).',
@@ -59,9 +59,9 @@ flick: {
 pathing: {
   ne: 'Pathing, nişangahı hedefe götürürken fareyle çizdiğin yoldur. Fareyi düz götüreceğin yerde yay çizerek götürürsen hedefe geç varırsın. Bu da 200 ms\'lik refleksini 300 ms gibi hissettirir. Yani kötü pathing doğrudan tepki süreni uzatır. Bu senaryo her hareketinde çizdiğin yolu ölçer ve sana gösterir: yeşil çizgi ideal yol, kırmızı çizgi senin yolun.',
   nasil: [
-    'Bir hedefi vur. Yeni hedef belirdiğinde, nişangahınla yeni hedef arasında soluk yeşil bir çizgi çıkar.',
-    'Çizgiden çıkmadan, sakin ve sabit bir hızla yeni hedefe git ve vur.',
-    'Vurduktan sonra kendi yolun kırmızı çizgiyle bir an görünür. İkisini karşılaştır.',
+    'Bir rakibin kafasını vur, yenisi belirir. Gözünü kafaya kilitle ve tek, düz bir hareketle git.',
+    'Sakin ve sabit bir hızla git ve vur. Yol, hareket sırasında gösterilmez (oyunda da gösterilmez).',
+    'Vurduktan sonra ideal yol yeşil, senin yolun kırmızı çizgiyle bir an görünür. İkisini karşılaştır.',
     'Hız ikinci planda. Önce düzlük, hız zamanla gelir.'
   ],
   odak: [
@@ -81,10 +81,10 @@ pathing: {
 micro: {
   ne: 'Mikro düzenleme, nişangah hedefe vardıktan sonra kolunu kasmadan yaptığın küçük düzeltmelerdir. İyi bir mikro düzenleme, hatalı crosshair placement\'ını ve kaçan flick\'lerini kapatır. Böylece aimindeki küçük hataları oyunda kimse fark etmez. Bu senaryoda hedefler küçük ve birbirine yakın. Ayrıca tıklamanın sayılması için nişangahın hedefin üzerinde bir an durması gerekir: üzerinden geçerken attığın acele tık sayılmaz.',
   nasil: [
-    'Küçük hedefler bir öncekinin yakınında belirir.',
+    'Rakipler 18-30 metre uzakta, bir öncekinin hemen yanında belirir. Kafalar küçük.',
     'Kolunu sabit tut, düzeltmeyi bilek ve parmaklarla yap. Küçük mesafe = küçük eklem.',
     'Hedefe sakin ve akıcı yaklaş, ortasında dur, sonra tıkla.',
-    'Nişangah hedefin üstünde bir an durmadan tıklarsan "acele tık" sayılır.'
+    'Nişangah kafada bir an oturmadan, kayarken tıklarsan vuruş sayılır ama sonuçta "kayarken tık" olarak görünür. Uzakta bu şans payıdır.'
   ],
   odak: [
     'Akıcılık (smooth): hızı yavaş yavaş artır, sertleşme.',
@@ -164,9 +164,9 @@ track_accel: {
 switching: {
   ne: 'Switching, flick ile tracking\'in birleşimidir: bir hedefi takip ederek öldürür, sonra diğerine geçersin. Valorant\'ta asıl sorun ilk hedefe gitmek değil, ikinci ve üçüncü hedefe gitmektir. Çünkü çoğu oyuncu ilk hedefe kasarak gider ve hedefe geldiğinde de kasmaya devam eder. Mikro düzeltmeler tutarsız olur, göz-el uyumu bozulur, ikinci killde kol kilitlenir. Profesyoneller 2-3 kill momentumunu bu yüzden yakalayabiliyor: sürekli gerilimde değiller. Buna gerilim yönetimi denir ve kazanılması en zor mekaniklerden biridir.',
   nasil: [
-    'Sol tıkı basılı tut. Ekranda üç hareketli bot var, her birinin canı var.',
+    'Silah otomatik Vandal. Üç rakip ADAD yapıyor. Kafa tek mermi, gövde dört mermi (150 can: 100 can + 50 zırh).',
     'Bir hedefe giderken ön kolunu hafifçe kas, sadece nişangahı sabit tutacak kadar.',
-    'Hedefe vardığın an kasmayı bırak ve hedefin hızına uyarak kafayı takip et.',
+    'Hedefe vardığın an kasmayı bırak, kafanın hızına uy ve ilk mermiyi kafaya koy. Uzun tarama yapma: 4. mermiden sonra namlu tırmanır.',
     'Hedef öldüğünde aynı döngüyle bir sonrakine geç: git (hafif kas), var (bırak), takip et.'
   ],
   odak: [
@@ -188,7 +188,7 @@ reflex: {
   nasil: [
     'Nişangahı ekranın ortasında sakin tut ve çevreni görmeye çalış.',
     'Hedef belirdiği an düz bir yolla ona git ve vardığın an tıkla.',
-    'Hedef küçülerek kaybolur. Kaçarsa "kaçırılan" sayılır.'
+    'Range\'deki atış testi gibi rakip kısa süre görünür ve kaybolur. Kaçarsa "kaçırılan" sayılır. Sadece kafa vuruşu sayılır.'
   ],
   odak: [
     'Tepki süresi (ms) ve isabet birlikte. Sadece hızlı değil doğru.',
@@ -204,16 +204,16 @@ reflex: {
   yt: ['LP9UWu7c3eU', 'h7XTVD2nvu8']
 },
 reaction: {
-  ne: 'Saf tepki süresi testi: fareyi hareket ettirmeden sadece göz, beyin ve parmak zincirini ölçer. Günlük antrenmanın başında bir "nabız" gibi kullan. Uykusuz ya da yorgun olduğun günlerde değer yükselir. O gün ağır antrenman yerine hafif ısınma yap.',
+  ne: 'Saf tepki süresi testi: nişangahın köşede hazır, rakip duvarın arkasından koşarak çıkar. Fareyi hareket ettirmeden sadece göz, beyin ve parmak zincirini ölçer. Valorant\'ta açı tutarken yaşadığın an tam olarak budur. Günlük antrenmanın başında bir "nabız" gibi kullan. Uykusuz ya da yorgun olduğun günlerde değer yükselir. O gün ağır antrenman yerine hafif ısınma yap.',
   nasil: [
-    'Ortadaki daire kırmızıyken bekle.',
-    'Yeşile döndüğü an tıkla. Erken tıklarsan tur tekrarlanır.',
+    'Nişangah duvar kenarında, kafa hizasında hazır. Fareyi oynatma.',
+    'Rakip göründüğü an tıkla. Görmeden tıklarsan tur tekrarlanır.',
     '5 tur sonunda ortalama ve en iyi süren görünür.'
   ],
-  odak: ['Dairenin rengine odaklan, tahmin etme.', 'Parmağın tetikte ama gergin değil.'],
+  odak: ['Köşeye bak, tahmin etme.', 'Parmağın tetikte ama gergin değil.'],
   hata: ['Ritmi tahmin edip erken tıklamak.', 'Tek bir kötü sonuca takılmak. Ortalamaya bak.'],
   oyun: 'Tepki süresi doğuştan sabit değildir. Odak, uyku, su ve dikey video tüketimi bile onu etkiler. Gün içinde kısa videolara biraz ara vermek odağını gözle görülür şekilde toparlar.',
-  cue: ['Yeşili bekle', 'Tahmin etme'],
+  cue: ['Köşeyi izle', 'Gör ve tıkla'],
   yt: ['LP9UWu7c3eU', 'yYtzoCkN41g', 'NS5h-oYGaiU']
 },
 hold: {
@@ -243,9 +243,10 @@ hold: {
 placement: {
   ne: 'Crosshair placement, nişangahı önceden doğru yere koymaktır. Flick ya da takip gibi aktif aim değil, öldürme süreni (time to kill) düşüren pasif bir beceridir. Aynı rankta ve aynı silahla iki oyuncudan en hızlı öldüren kazanır. Hız için en etkili yol da daha çok aim çalışmak değil, nişangahını hedefe yakın tutmaktır: Van\'dan yola çıkan süper araba, Tekirdağ\'dan yola çıkan Doğan\'dan önce İstanbul\'a varamaz. Ne kadar çok flick atıyorsan placement\'ın o kadar kötü demektir. Bu senaryoda bir kapının önünden yan yan geçersin ve içerisi dilim dilim açılır (pizza kesmek gibi). Bot göründüğü anda nişangahının kafaya ne kadar uzak olduğu ölçülür.',
   nasil: [
-    'Sen otomatik olarak kapının önünden yürürsün. Sen sadece fareyle nişan al.',
+    'A/D ile kapının önünden kendin geç. Shift\'e basılı tutarsan yürürsün (sessiz ve isabete daha yakın).',
     'Nişangahı kapının açılan kenarında, kafa hizasında tut.',
     'Kenar açıldıkça nişangahı duvara yakın ama duvarın üstüne gelmeden kaydır.',
+    'Rakibi görünce dur (ya da ters tuşla counter-strafe yap) ve vur: hareket halindeyken mermi sapar.',
     'Bot görünür görünmez vur. Bazı botlar platformda ya da kutunun üstünde: hizayı yüksekliğe göre ayarla. Bazen oda boştur, o zaman ateş etme.'
   ],
   odak: [
@@ -340,15 +341,15 @@ tapmove: {
 duel: {
   ne: 'Kanala göre Valorant düelloları çok hızlı, sıra tabanlı bir savaş gibidir: Önce sen ateş edersin, rakip kaçar. Sonra o ateş eder, sen kaçarsın. Iskaladıktan sonra yerinde durup ateş etmeye devam edersen sıranı rakibe vermemiş, ona kendini hedef yapmış olursun. Buna "rakibin ateşine saygı" diyor. Rakibin ateş sırası geldiğinde hareketi yarıda kesip "rakip durdu, vurayım" dersen kaybedersin.',
   nasil: [
-    'Bot sırayla şunları yapar: kayar, durup nişan alır (kafasında sarı halka), ateş eder (kırmızı), bir an toparlanır.',
-    'Sarı halka yandığında sen hareket halinde ol (A/D). Durursan mermisi sana isabet eder.',
+    'Rakip sırayla şunları yapar: ADAD ile kayar, ters tuşla durur, nişan alıp 3 mermi atar (namlu ateşi ve sesi), bir an toparlanır.',
+    'Rakip durduğu an ya ondan önce vur ya da yön değiştir. Rakip seni kendi tepki süresi kadar gecikmeyle görür: tam o an ters yöne dönersen mermisi boşa gider. Sabit hızla tek yöne koşmak da tahmin edilir, o da vurulur.',
     'Ateş ettikten sonraki kısa toparlanma anı senin sıran: dur ve kafasına vur.',
     'Bot kayarken ateş edersen zor bir hedefe mermi harcarsın. İsabet etmezse sıra ona geçer.'
   ],
-  odak: ['Sırayı okumak: sarı halka = kaç, toparlanma = vur.', 'Dur-vur senkronu.', 'Hasar almadan öldürmek.'],
-  hata: ['Bot nişan alırken durmak.', 'Iskalayınca aynı yerde tekrar sıkmak.', 'Rastgele ADAD. Her hareketin bir amacı olmalı.'],
+  odak: ['Sırayı okumak: rakip durdu = ateş edecek, toparlanma = senin sıran.', 'Dur-vur senkronu.', 'Hasar almadan öldürmek.'],
+  hata: ['Rakip nişan alırken durmak.', 'Iskalayınca aynı yerde tekrar sıkmak.', 'Rastgele ADAD. Her hareketin bir amacı olmalı.'],
   oyun: 'Deathmatch\'te kendini kayda al: ilk mermini kaçırdığında ne yapıyorsun? Yerinde sıkmaya devam ediyorsan bu senaryoyu sık oyna. Rakip mermisini tutturduysa Vandal\'la orta mesafede taramaya devam et. Operatörün karşısındaysan her zaman hareket et.',
-  cue: ['Sarı halka: hareket et', 'Ateşten sonra: dur, vur', 'Sıraya saygı'],
+  cue: ['Rakip durdu: yön değiştir', 'Ateşten sonra: dur, vur', 'Sıraya saygı'],
   yt: ['Ok9IXtYV14c', 'LyujIAuZnRo', 'tbG2-tgE-hE']
 },
 longstrafe: {
@@ -416,11 +417,11 @@ peek: {
 spray: {
   ne: 'Vandal ya da Phantom\'la sol tıkı basılı tuttuğunda ilk birkaç mermiden sonra namlu yukarı tırmanır, sonra sağa sola savrulur. Sprey kontrolü bu tepmeyi fareyi aşağı (ve gerekirse yana) çekerek dengelemektir. Ama kanalın altını çizdiği nokta şu: sprey kontrolü rakibi görünce Ctrl\'ye basıp taramak değildir. Sprey ancak ilk mermin rakibe isabet ettiyse, rakip çok yakındaysa ya da spreyin zaten rakibe denk geliyorsa mantıklıdır. Bu yüzden bu senaryo hem çekme tekniğini hem de "ilk mermi tuttu mu?" disiplinini ölçer.',
   nasil: [
-    'Bot 6-14 metre uzakta. Önce nişangahı kafaya koy.',
-    'Sol tıkı basılı tut. Her mermide görüşün yukarı tırmanır; 9. mermiden sonra sağa sola savrulur.',
+    'Valorant Range\'deki gibi 8-15 metredeki bir duvara sprey atarsın, mermi izleri duvarda kalır. Sarı iz ilk mermin.',
+    'Sol tıkı basılı tut. 4. mermiden itibaren nişan hızla yukarı tırmanır, 10. mermiden sonra sağa sola savrulur. Bırakınca 0,3-0,4 saniyede toparlanır.',
     'Ateşle aynı anda fareyi sabit bir hızla aşağı çek, savrulmaya başlayınca ters yöne düzelt.',
-    'Ctrl ya da C ile eğilirsen tepme yaklaşık %30 azalır. İlk mermi tuttuktan sonra eğilmeyi dene.',
-    'Bıraktığında bot yer değiştirir. Her spreyin ilk 12 mermisi sayılır.'
+    'Ctrl ya da C ile eğilirsen tepme yaklaşık %20 azalır.',
+    'Bıraktığında ilk merminin çevresinde gövde genişliğinde (50 cm) yeşil bir halka çıkar. Her spreyin ilk 12 mermisinden kaçının bu halkaya düştüğü sayılır.'
   ],
   odak: [
     'İlk mermi: kafada başlamayan sprey zaten kayıptır.',
@@ -442,7 +443,7 @@ vertical: {
     'Rakipler ya arkadaki yüksek platformdan atlar ya da yerden havaya sıçrar.',
     'Rakibin kafasını gözünle takip et, nişangahını düşüş hızıyla birlikte aşağı kaydır.',
     'Havadayken vurursan ekstra puan alırsın. Yere indikten kısa süre sonra seni vurur.',
-    'Kafa tek mermi, gövde iki mermi.'
+    'Vandal: kafa tek mermi, gövde dört mermi.'
   ],
   odak: ['Dikey takip: rakip hızlandıkça (yerçekimi) sen de hızlan.', 'Önden flick atmak yerine hedefin hızına uy, sonra tıkla.'],
   hata: ['Yere inmesini beklemek.', 'Havadaki rakibe önden flick atıp ıskalamak.'],
