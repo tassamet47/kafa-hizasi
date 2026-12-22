@@ -371,19 +371,21 @@ const SC = [
   icon: { smooth: '〰️', reactive: '🔀', accel: '🛑' }[kind],
   short: { smooth: 'Yumuşak hızlanıp yavaşlayan botun kafasında kal. Kol gevşek, önce kol sonra bilek.', reactive: 'Bot aniden yön değiştirir. Tahmin etme, gör ve dön.', accel: 'Bot gerçek bir oyuncu gibi hızlanır, yavaşlar, durur. Durduğu an kafada ol.' }[kind],
   len: '60 sn', dur: 60, fire: 'hold', hi: true, unit: '%',
-  goal: () => ({ smooth: 55, reactive: 42, accel: 42 }[kind]),
+  // hedef: 200 ms gecikmeli kusursuz test oyuncusunun skorunun ~%68'i (reaktif 64→41, ivmeli 65→36 düşüyor)
+  goal: L => ({ smooth: 55, reactive: Math.round(.68 * (67 - 2.6 * L)), accel: Math.round(.68 * (68 - 3.2 * L)) }[kind]),
   init(S) {
     const L = S.lvl; S.d = { on: 0, tot: 0, held: 0, behind: 0, ahead: 0, stopOn: 0, stopT: 0 };
-    S.dist = 12 - L * .3; S.vmax = vcap({ smooth: 2.2 + .32 * L, reactive: 1.7 + .22 * L, accel: 2.8 + .26 * L }[kind]);
+    S.dist = 12 - L * .3; S.vmax = vcap({ smooth: 2.2 + .32 * L, reactive: 1.7 + .22 * L, accel: 2.4 + .33 * (L - 1) }[kind]);
     S.b = makeBot(0, -S.dist); addHits(S.b.parts); S.b.v = 0; S.tv = S.vmax * .6; S.tim = 0; S.ph = 'run'; S.dir = 1; lookAt(headPos(S.b, V1));
   },
   update(S, dt) {
     const b = S.b, L = S.lvl, lim = 6; S.tim -= dt;
     if (kind === 'smooth') { if (S.tim <= 0) { S.tim = rnd(.6, 1.6); S.tv = (Math.random() < .5 ? -1 : 1) * rnd(.4, 1) * S.vmax; } if (b.x > lim) S.tv = -Math.abs(S.tv); if (b.x < -lim) S.tv = Math.abs(S.tv); b.v = approach(b.v, S.tv, 4.5 * dt); }
     else if (kind === 'reactive') { if (S.tim <= 0) { S.tim = rnd(.5 - .025 * L, 1.3 - .05 * L); S.dir *= -1; } if (b.x > lim) S.dir = -1; if (b.x < -lim) S.dir = 1; b.v = approach(b.v, S.dir * S.vmax, (32 + 2 * L) * dt); }
-    else { if (S.tim <= 0) { if (S.ph === 'run') { S.ph = 'brake'; } else if (S.ph === 'stop') { S.ph = 'run'; S.tim = rnd(.35, .95); if (Math.random() < .72) S.dir *= -1; } }
-      if (b.x > lim) S.dir = -1; if (b.x < -lim) S.dir = 1;
-      if (S.ph === 'run') b.v = approach(b.v, S.dir * S.vmax, 20 * dt); else if (S.ph === 'brake') { b.v = approach(b.v, 0, 28 * dt); if (b.v === 0) { S.ph = 'stop'; S.tim = rnd(.12, .45); } } }
+    else { // ADAD: hızlan → koş → frenle → kısa dur → (çoğunlukla) ters yöne. Kenarda da önce frenler, asla anında dönmez.
+      if (S.tim <= 0) { if (S.ph === 'run') { S.ph = 'brake'; } else if (S.ph === 'stop') { S.ph = 'run'; S.tim = rnd(.55 - .02 * L, 1.25 - .05 * L); if (S.nextDir) { S.dir = S.nextDir; S.nextDir = 0; } else if (Math.random() < .72) S.dir *= -1; } }
+      if (S.ph === 'run' && ((b.x > lim - 1 && S.dir > 0) || (b.x < -lim + 1 && S.dir < 0))) { S.ph = 'brake'; S.nextDir = -S.dir; }
+      if (S.ph === 'run') b.v = approach(b.v, S.dir * S.vmax, 20 * dt); else if (S.ph === 'brake') { b.v = approach(b.v, 0, 28 * dt); if (b.v === 0) { S.ph = 'stop'; S.tim = rnd(.22 - .01 * L, .55 - .02 * L); } } }
     b.x += b.v * dt; placeBot(b);
     const on = headTrackOn(b); setHeadGlow(b, on); S.d.tot += dt; if (S.mdown) S.d.held += dt; if (on) S.d.on += dt;
     if (kind === 'accel' && S.ph === 'stop') { S.d.stopT += dt; if (on) S.d.stopOn += dt; }
