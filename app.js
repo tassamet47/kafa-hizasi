@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { G, YT, RULES } from './guides.js?v=1';
+import { G, YT, RULES } from './guides.js?v=2';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
@@ -27,7 +27,7 @@ const cm360 = (s = DB.set.sens, dpi = DB.set.dpi) => 360 / (0.07 * s * dpi) * 2.
 /* ================= KATEGORİ & SENARYO KATALOĞU ================= */
 const CATS = {
   flick: { n: 'Flick ve tıklama', c: '#C8FF3A' }, mikro: { n: 'Mikro', c: '#3EE6FF' }, takip: { n: 'Takip', c: '#A98BFF' },
-  switch: { n: 'Switching', c: '#FF7AD9' }, placement: { n: 'Placement', c: '#FFB547' }, hareket: { n: 'Hareket', c: '#5CF2A6' }, refleks: { n: 'Refleks', c: '#FF6B6B' }
+  switch: { n: 'Switching', c: '#FF7AD9' }, oyun: { n: 'Oyun mekaniği', c: '#5BC0FF' }, placement: { n: 'Placement', c: '#FFB547' }, hareket: { n: 'Hareket', c: '#5CF2A6' }, refleks: { n: 'Refleks', c: '#FF6B6B' }
 };
 
 /* ================= 3D ================= */
@@ -69,6 +69,7 @@ const MAT = {
   ringY: new THREE.MeshBasicMaterial({ color: '#ffd23a', transparent: true, opacity: .95, depthTest: false }),
   ringR: new THREE.MeshBasicMaterial({ color: '#ff2b2b', transparent: true, opacity: .95, depthTest: false }),
   pop: new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .8 }),
+  flash: new THREE.MeshBasicMaterial({ color: '#f2fbff' }),
 };
 const GEO = {
   ball: new THREE.SphereGeometry(1, 28, 18), torso: new THREE.CapsuleGeometry(.24, .42, 4, 14), leg: new THREE.CapsuleGeometry(.1, .62, 4, 8),
@@ -149,6 +150,8 @@ function snd(type, pan = 0, vol = 1, pos = null, occl = false) {
   else if (type === 'kill') { tone(880, 0, .07, 'square', .08); tone(1320, 0, .12, 'square', .08, .06); }
   else if (type === 'step') { const r = Math.random(); noise(.075, 'bandpass', 170 + r * 70, .9, 0, 1.2); tone(78 + r * 12, 42, .07, 'sine', .55); noise(.035, 'bandpass', 1500 + r * 600, .35, .045 + r * .015, .9); noise(.018, 'highpass', 4200, .16, .047 + r * .015); noise(.09, 'bandpass', 700, .05, .02, .6); }
   else if (type === 'enemy') { noise(.14, 'lowpass', 2200, .35); tone(90, 40, .12, 'sine', .3); }
+  else if (type === 'fthrow') { const s2 = a.createBufferSource(); s2.buffer = NOISE; const f = a.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 2; f.frequency.setValueAtTime(500, t); f.frequency.exponentialRampToValueAtTime(2600, t + .35); const g = a.createGain(); g.gain.setValueAtTime(.001, t); g.gain.exponentialRampToValueAtTime(.5, t + .12); g.gain.exponentialRampToValueAtTime(.001, t + .45); s2.connect(f); f.connect(g); g.connect(dst); s2.start(t); s2.stop(t + .5); tone(1800, 2400, .3, 'sine', .04); }
+  else if (type === 'fpop') { noise(.5, 'highpass', 1800, .6); tone(3200, 2200, .45, 'sine', .12); noise(.12, 'lowpass', 400, .5); }
   else if (type === 'hurt') { tone(160, 70, .25, 'sawtooth', .18); }
   else if (type === 'beep') { tone(660, 0, .09, 'sine', .2); }
   else if (type === 'go') { tone(990, 0, .16, 'sine', .25); }
@@ -173,6 +176,8 @@ function sizeXH() { const c = $('#xh'), d = window.devicePixelRatio || 1; c.widt
 /* ================= OYUN DURUMU ================= */
 const fx = document.createElement('canvas'); fx.id = 'fx'; fx.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none'; $('#game').insertBefore(fx, $('#xh'));
 const fxc = fx.getContext('2d');
+const flashEl = document.createElement('div'); flashEl.style.cssText = 'position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:5'; $('#game').appendChild(flashEl);
+function flashOv(o) { flashEl.style.opacity = o; }
 let S = null, yaw = 0, pitch = 0, STATE = 'off';
 const P = { x: 0, z: 0, vx: 0, vz: 0 };
 const keys = {};
@@ -714,10 +719,139 @@ const SC = [
   },
   shot(S, r) { S.d.shots++; if (r.moving) S.d.mv++; const b = S.b; if (b && r.h && r.h.t === b && damage(b, r.h.part)) { rmTarget(b); S.b = null; S.wait = .25; S.d.kills++; S.score = S.d.kills; } S.stat = S.d.kills + ' kill'; },
   result(S) { const d = S.d, h = scd('botcount').hist.slice(-10), av = h.length ? h.reduce((a, b) => a + b.s, 0) / h.length : null, fb = []; if (av != null) fb.push(S.score >= av ? ['Son ortalaman ' + f1(av) + '. Bugün ' + S.score + ' yaptın: ısınmışsın, maça hazırsın.'] : ['Son ortalaman ' + f1(av) + ', bugün ' + S.score + '. Henüz ısınmamışsın: bir tur hareketli kafa takibi ya da flick daha yap.', 1]); else fb.push(['İlk ölçümün. Birkaç gün sonra kendi ortalamanı göreceksin.']); if (d.mv > 3) fb.push([d.mv + ' mermiyi hareket ederken attın.', 1]); return { rows: [[d.kills + '/30', 'bot'], ['%' + Math.round(d.kills / Math.max(1, d.shots) * 100), 'verim']], fb }; } },
+/* ---------------- YENİ: OYUN MEKANİKLERİ ---------------- */
+{ id: 'flash', name: 'Kör Dodge\'lama (Flaş Kaçırma)', cat: 'oyun', icon: '💡', short: 'Köşeden flaş fırlatılır. Sesini duyunca sırtını dön, patlayınca geri dön ve flaşla çıkan rakibi vur.', len: '10 tur', fire: 'tap', hi: true, unit: 'puan', baseSpread: .1, rounds: 10,
+  goal: () => 65,
+  init(S) { S.d = { pts: [], blind: [], back: [], kills: 0, dead: 0, early: 0 }; S.round = 0; this.newRound(S); },
+  newRound(S) {
+    clearEnv(); S.hits = []; S.blockers = []; S.round++; flashOv(0); if (S.round > 10) return finish();
+    const L = S.lvl, s = Math.random() < .5 ? 1 : -1, D = rnd(9, 12), e = s * rnd(1.5, 3);
+    const w = box(22, 5, .6, e + s * 11, 2.5, -D); w.userData = { part: 'wall' }; S.blockers.push(w); S.hits.push(w);
+    box(40, 6, .6, 0, 3, -D - 7, MAT.dark);
+    const b = makeBot(e + s * 1.6, -D - 1.3); placeBot(b); addHits(b.parts);
+    const pop = Math.random() < .2 + .03 * L;
+    S.R = { b, s, e, D, t: 0, throwAt: rnd(1.2, 2.6), T: pop ? .42 : .8, ph: 'wait', pop, fl: null, popT: null, seen: null, done: false, amt: 0, backT: null };
+    S.hudTime = S.round + '/10'; lookAt(V1.set(e - s * 2.5, 1.6, -D));
+  },
+  update(S, dt) {
+    const R = S.R; if (!R || R.done) return; R.t += dt; const b = R.b;
+    if (S.blindT > 0) { S.blindT -= dt; flashOv(Math.min(1, S.blindT / .7) * R.amt); }
+    if (R.ph === 'wait' && R.t >= R.throwAt) {
+      R.ph = 'fly'; R.ft = 0; const m = new THREE.Mesh(GEO.ball, MAT.flash); m.scale.setScalar(.09); env.add(m); R.fl = m;
+      R.p0 = new THREE.Vector3(R.e + R.s * .8, 1.9, -R.D - .9); R.p2 = new THREE.Vector3(R.e - R.s * rnd(1.5, 3.5), rnd(2.3, 3.3), -R.D + rnd(2, 4)); R.p1 = R.p0.clone().lerp(R.p2, .5); R.p1.y += 1.4;
+      snd('fthrow', 0, 1.2, R.p0, true); R.aimAtThrow = aimY();
+    }
+    if (R.ph === 'fly') {
+      R.ft += dt; const k = Math.min(1, R.ft / R.T), u = 1 - k; R.fl.position.set(0, 0, 0).addScaledVector(R.p0, u * u).addScaledVector(R.p1, 2 * u * k).addScaledVector(R.p2, k * k);
+      if (k >= 1) {
+        R.ph = 'pop'; R.popT = R.t; env.remove(R.fl); snd('fpop', 0, 1.4, R.p2); pop(R.p2, '#ffffff', .5);
+        const a = angTo(R.p2); R.amt = a <= 60 ? 1 : a >= 100 ? 0 : 1 - (a - 60) / 40; R.ang = a; S.d.blind.push(R.amt);
+        if (R.amt > 0) { S.blindT = 1.9 * R.amt; flashOv(R.amt); }
+        toast(R.amt < .15 ? 'Dodge\'ladın ✓' : R.amt < .6 ? 'Yarım kör' : 'KÖR OLDUN', R.amt < .15 ? '#c8ff3a' : '#ff6b6b');
+        R.peekAt = R.t + rnd(.15, .4);
+      }
+    }
+    if (R.ph === 'pop') {
+      if (R.backT == null) { const [ey] = ypOf(V2.set(R.e, 1.6, -R.D)); if (Math.abs(aimY() - ey) < 15) R.backT = R.t - R.popT; }
+      if (R.t >= R.peekAt && b.alive) { const stopX = R.e - R.s * 1; if ((b.x - stopX) * R.s > 0) b.x -= R.s * 3.2 * dt; placeBot(b);
+        if (R.seen == null && visible(headPos(b, V1))) R.seen = R.t;
+        if (R.seen != null && R.t - R.seen > .75 - .03 * S.lvl) { hurt(b); this.end(S, 0, 'Seni vurdu'); S.d.dead++; } }
+    }
+  },
+  end(S, p, msg) { const R = S.R; if (R.done) return; R.done = true; const dodge = Math.round((1 - R.amt) * 40); const tot = Math.min(100, p + dodge); S.d.pts.push(tot); if (R.backT != null) S.d.back.push(R.backT); if (msg) toast(msg + ' · +' + tot, p ? '#c8ff3a' : '#ff6b6b'); S.score = Math.round(S.d.pts.reduce((a, c) => a + c, 0) / S.d.pts.length); setTimeout(() => S && S.id === 'flash' && this.newRound(S), 1100); },
+  shot(S, r) {
+    const R = S.R; if (!R || R.done) return;
+    if (R.ph !== 'pop') S.d.early++;
+    if (r.h && r.h.t === R.b && R.b.alive && damage(R.b, r.h.part)) { rmTarget(R.b); S.d.kills++; const kt = R.t - (R.seen ?? R.t); this.end(S, Math.round(clamp(65 - kt * 50, 25, 60)), 'İndirdin'); }
+  },
+  result(S) {
+    const d = S.d, av = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0, fb = [];
+    const dodged = d.blind.filter(x => x < .15).length, bk = av(d.back);
+    fb.push(dodged >= d.blind.length * .7 ? ['Flaşların ' + dodged + '/' + d.blind.length + ' tanesini kaçırdın. Fırlatma sesine iyi tepki veriyorsun.'] : ['Flaşların sadece ' + dodged + '/' + d.blind.length + ' tanesini kaçırdın. Fırlatma sesini duyar duymaz flaşa en az 90° sırtını dön. Yarım dönüş yetmez.', 1]);
+    if (d.back.length) fb.push(bk < .45 ? ['Flaş patladıktan sonra köşeye ortalama ' + Math.round(bk * 1000) + ' ms\'de geri döndün. Rakip tam bu anda flaşla çıkıyor; hızlısın.'] : ['Flaş patladıktan sonra köşeye geri dönmen ortalama ' + Math.round(bk * 1000) + ' ms sürdü. Rakip flaşın hemen ardından çıkar: patlama sesini duyduğun an geri dön.', 1]);
+    if (d.dead > 2) fb.push([d.dead + ' kez flaştan sonra çıkan rakip seni vurdu. Geri dönerken nişangahı köşenin kafa hizasına getir, rakibi aramaya çalışma.', 1]);
+    fb.push(['Sens\'ini flaş dodge\'lamak için yükseltme. Kanalın dediği gibi orta ve düşük sensle de dönebilirsin; yüksek sens sadece vurmanı zorlaştırır.']);
+    flashOv(0);
+    return { rows: [[S.score, 'ort. tur puanı'], [dodged + '/' + d.blind.length, 'kaçırılan flaş'], [Math.round(bk * 1000) + ' ms', 'geri dönüş'], [d.kills, 'kill']], fb };
+  } },
+
+{ id: 'peek', name: 'Gir-Çık ile Bilgi Al', cat: 'oyun', icon: '👀', short: 'Siperden kısa bir adımla çık, açıyı tutan rakibi gör ve o tepki vermeden geri gir. Gir-çık bilgi içindir, vurmak için değil.', len: '10 tur', fire: 'tap', hi: true, unit: 'puan', move: 'x', baseSpread: .1, bounds: [-2.6, 2.6, 0, 0], rounds: 10,
+  goal: () => 65,
+  init(S) { S.d = { pts: [], exp: [], hurt: 0, kills: 0, wide: 0 }; S.round = 0; this.newRound(S); },
+  newRound(S) {
+    clearEnv(); S.hits = []; S.blockers = []; S.round++; if (S.round > 10) return finish();
+    const w = box(10, 4, .6, -5, 2, -3); w.userData = { part: 'wall' }; S.blockers.push(w); S.hits.push(w);
+    box(36, 6, .6, 4, 3, -24, MAT.dark);
+    const up = Math.random() < .25 ? 1.2 : 0, ex = rnd(2.5, 10), ez = -rnd(12, 20);
+    if (up) box(1.6, up, 1.6, ex, up / 2, ez, MAT.crate);
+    const b = makeBot(ex, ez, up); placeBot(b); addHits(b.parts);
+    P.x = -1.8; P.vx = 0; cam.position.set(P.x, 1.6, 0); lookAt(V1.set(1.5, 1.6, -12)); S.R = { b, exp: 0, seen: false, hidT: 0, done: false, react: .34 - .013 * S.lvl, maxX: -9 };
+    S.hudTime = S.round + '/10';
+  },
+  update(S, dt) {
+    const R = S.R; if (!R || R.done) return; const b = R.b; placeBot(b); R.maxX = Math.max(R.maxX, P.x);
+    if (b.alive && visible(headPos(b, V1))) { R.exp += dt; R.seen = true; R.hidT = 0; if (R.exp >= R.react) { hurt(b); S.d.hurt++; this.end(S, 0, 'Fazla kaldın, vuruldun'); } }
+    else if (R.seen) { R.hidT += dt; if (R.hidT > .35) { S.d.exp.push(R.exp); const p = Math.round(clamp(110 - R.exp * 220, 40, 100)); this.end(S, p, 'Bilgi aldın · ' + Math.round(R.exp * 1000) + ' ms göründün'); } }
+    S.stat = R.seen ? 'görüldün: ' + Math.round(R.exp * 1000) + ' ms' : 'D ile kısa çık, A ile geri gir';
+  },
+  end(S, p, msg) { const R = S.R; if (R.done) return; R.done = true; S.d.pts.push(p); toast(msg + ' · +' + p, p ? '#c8ff3a' : '#ff6b6b'); S.score = Math.round(S.d.pts.reduce((a, c) => a + c, 0) / S.d.pts.length); setTimeout(() => S && S.id === 'peek' && this.newRound(S), 900); },
+  shot(S, r) { const R = S.R; if (!R || R.done) return; if (r.h && r.h.t === R.b && R.b.alive && damage(R.b, r.h.part)) { rmTarget(R.b); S.d.kills++; this.end(S, 80, 'İndirdin'); } },
+  result(S) {
+    const d = S.d, ex = d.exp.length ? d.exp.reduce((a, b) => a + b, 0) / d.exp.length : 0, fb = [];
+    if (d.exp.length) fb.push(ex < .2 ? ['Bilgi aldığın turlarda ortalama ' + Math.round(ex * 1000) + ' ms göründün. Rakibin tepki süresinin altında kalıyorsun.'] : ['Ortalama ' + Math.round(ex * 1000) + ' ms göründün. Rakibin tepki süresi 200-300 ms civarında; görür görmez ters tuşla geri gir.', 1]);
+    if (d.hurt > 2) fb.push([d.hurt + ' turda fazla kalıp vuruldun. Gir-çık bir hareket, açıda durmak değil. Rakibi gördüğün an geri dön.', 1]);
+    fb.push(['Kanaldan: gir-çık bilgi içindir, rakibi vurmak için değil. Vurmak için çıkacaksan geri kaçma: peek attığın yöne devam et, çünkü rakip nişangahını genelde duracağın yerin biraz gerisine koyar. Bir de anlık görüldüysen aynı yerden tekrar çıkma, bir adım yer değiştir.']);
+    return { rows: [[S.score, 'ort. tur puanı'], [Math.round(ex * 1000) + ' ms', 'ort. görünme'], [d.hurt, 'vuruldun'], [d.kills, 'kill']], fb };
+  } },
+
+{ id: 'spray', name: 'Sprey Kontrolü', cat: 'oyun', icon: '🌧️', short: 'Basılı tutunca nişangah yukarı tırmanır: fareyi aşağı çekerek dengele. Ctrl ile eğilmek tepmeyi azaltır. 15 metre altında.', len: '45 sn', dur: 45, fire: 'auto', hi: true, unit: '%', baseSpread: .1, crouch: true,
+  goal: () => 55,
+  init(S) { S.d = { hit: 0, n: 0, head: 0, bursts: 0, firstMiss: 0, cr: 0, long: 0 }; S.ri = 0; S.lastShot = -1; this.place(S); lookAt(headPos(S.b, V1)); },
+  place(S) { if (S.b) rmTarget(S.b); const L = S.lvl; const b = makeBot(rnd(-3, 3), -(6 + L * .8)); b.hp = 1e9; b.v = L >= 6 ? .6 : 0; b.ox = b.x; addHits(b.parts); placeBot(b); S.b = b; },
+  update(S, dt) {
+    const b = S.b; if (b.v) { if (Math.abs(b.x - b.ox) > 1) b.v = -b.v; b.x += b.v * dt; placeBot(b); }
+    if (!S.mdown && S.ri > 0 && S.t - S.lastShot > .12) { S.d.bursts++; if (S.ri > 14) S.d.long++; S.ri = 0; setTimeout(() => S && S.id === 'spray' && STATE === 'run' && !S.mdown && this.place(S), 350); }
+    S.stat = (S.crouch > .5 ? 'eğik · ' : '') + S.d.bursts + ' sprey';
+  },
+  autoFire(S) {
+    const i = S.ri++; S.lastShot = S.t; const cr = S.crouch > .5, m = cr ? .7 : 1;
+    const r = fire(Math.min(i, 10) * .05 * m);
+    if (i < 12) { S.d.n++; if (cr) S.d.cr++; if (r.h && r.h.t === S.b) { S.d.hit++; if (r.h.part === 'head') S.d.head++; snd(r.h.part === 'head' ? 'head' : 'body'); hitMark(r.h.part === 'head'); } else if (i === 0) S.d.firstMiss++; }
+    const kp = (i < 1 ? .1 : i < 3 ? .38 : i < 9 ? .72 : .22) * m, ky = i >= 9 ? Math.sin(i * 1.1) * .55 * m : 0;
+    pitch = clamp(pitch + kp * D2R, -89 * D2R, 89 * D2R); yaw += ky * D2R;
+    S.score = Math.round(S.d.hit / Math.max(1, S.d.n) * 1000) / 10;
+  },
+  result(S) {
+    const d = S.d, acc = d.hit / Math.max(1, d.n), fb = [];
+    fb.push(acc > .55 ? ['Spreylerinin ilk 12 mermisinin %' + Math.round(acc * 100) + '\'i bottaydı. Geri tepmeyi iyi dengeliyorsun.'] : ['Spreylerinin ilk 12 mermisinin sadece %' + Math.round(acc * 100) + '\'i bottaydı. 3. mermiden sonra nişangah hızla tırmanır: fareyi ateşle aynı anda, sabit bir hızla aşağı çek.', 1]);
+    if (d.firstMiss > d.bursts * .3) fb.push([d.firstMiss + ' spreyin ilk mermisi ıskaydı. Kanaldan: sprey ancak ilk mermi isabet ettikten sonra mantıklı. İlk mermi tutmadıysa taramaya devam etme.', 1]);
+    fb.push(d.cr / Math.max(1, d.n) > .5 ? ['Spreylerin çoğunda eğildin. İlk mermi tuttuktan sonra yakın-orta mesafede doğru kullanım bu.'] : ['Ctrl (veya C) ile eğilmeyi dene: tepme yaklaşık %30 azalır. Ama sadece ilk mermi tuttuysa ya da rakip yakınsa; uzaktaki rakibe eğilip sprey atmak seni kolay hedef yapar.']);
+    if (d.long > 2) fb.push([d.long + ' kez 14 mermiden uzun taradın. Sprey ilerledikçe isabet düşer: kısa sprey at, bırak, toparla.', 1]);
+    return { rows: [['%' + f1(S.score), 'ilk 12 mermi isabeti'], ['%' + Math.round(d.head / Math.max(1, d.hit) * 100), 'kafa oranı'], [d.bursts, 'sprey'], ['%' + Math.round(d.cr / Math.max(1, d.n) * 100), 'eğilerek']], fb };
+  } },
+
+{ id: 'vertical', name: 'Dikey Hedefler (Düşen Rakip)', cat: 'takip', icon: '🪂', short: 'Rakipler yüksekten atlar ya da havaya sıçrar. Nişangahı aşağı-yukarı takip ettir, havadayken vur.', len: '60 sn', dur: 60, fire: 'tap', hi: true, unit: 'puan', baseSpread: .1,
+  goal: L => 1800 + 150 * L,
+  init(S) { S.d = { kills: 0, air: 0, hurt: 0, shots: 0, hits: 0 }; S.wait = .6; S.b = null; box(26, 5, 2, 0, 2.5, -15.2); lookAt(V1.set(0, 3, -13)); },
+  update(S, dt) {
+    const b = S.b, g = 12 + .5 * S.lvl;
+    if (!b) { S.wait -= dt; if (S.wait <= 0) { const drop = Math.random() < .55; const nb = drop ? makeBot(rnd(-9, 9), -13.9, 5) : makeBot(rnd(-8, 8), -rnd(8, 12), 0); nb.vy = drop ? rnd(0, 1.5) : rnd(7.5, 9); nb.vz = drop ? rnd(1.5, 3) : 0; nb.land = null; nb.air = true; addHits(nb.parts); placeBot(nb); S.b = nb; } return; }
+    if (b.air) { b.vy -= g * dt; b.y += b.vy * dt; b.z += b.vz * dt; if (b.y <= 0 && b.vy < 0) { b.y = 0; b.air = false; b.land = S.t; } placeBot(b); }
+    else if (S.t - b.land > .55 - .02 * S.lvl) { hurt(b); S.d.hurt++; S.score -= 50; rmTarget(b); S.b = null; S.wait = .4; toast('Yere indi ve vurdu', '#ff6b6b'); }
+    S.stat = S.d.kills + ' kill · ' + S.d.air + ' havada';
+  },
+  shot(S, r) { S.d.shots++; const b = S.b; if (b && r.h && r.h.t === b) { S.d.hits++; if (damage(b, r.h.part)) { const air = b.air; rmTarget(b); S.b = null; S.wait = .35; S.d.kills++; if (air) { S.d.air++; S.score += 150; toast('Havada +150', '#c8ff3a'); } else S.score += 100; } } },
+  result(S) {
+    const d = S.d, fb = [], ar = d.air / Math.max(1, d.kills);
+    fb.push(ar > .6 ? ['Kill\'lerinin %' + Math.round(ar * 100) + '\'i rakip havadayken. Dikey takibin iyi.'] : ['Kill\'lerinin sadece %' + Math.round(ar * 100) + '\'i havada. Rakip yere inmeden vurmak için nişangahı düşüşle birlikte aşağı kaydır; yere inmesini bekleme.', 1]);
+    if (d.hits / Math.max(1, d.shots) < .5) fb.push(['İsabetin %' + Math.round(d.hits / Math.max(1, d.shots) * 100) + '. Düşen hedefte nişangahı hedefin hızına uydur, sonra tıkla: önden flick atma.', 1]);
+    if (d.hurt > 3) fb.push([d.hurt + ' rakip yere inip seni vurdu.', 1]);
+    return { rows: [[d.kills, 'kill'], [d.air, 'havada'], ['%' + Math.round(d.hits / Math.max(1, d.shots) * 100), 'isabet'], [d.hurt, 'vuruldun']], fb };
+  } }
 ];
 const SCM = Object.fromEntries(SC.map(s => [s.id, s]));
 // Akış sırası (kanalın önerisi: clicking → mikro → takip → switching, sonra placement ve hareket)
-const ORDER = ['reaction', 'flick', 'pathing', 'doubletap', 'reflex', 'micro', 'track_smooth', 'track_reactive', 'track_accel', 'switching', 'hold', 'placement', 'panic', 'counterstrafe', 'tapmove', 'duel', 'longstrafe', 'nomouse', 'botcount'];
+const ORDER = ['reaction', 'flick', 'pathing', 'doubletap', 'reflex', 'micro', 'track_smooth', 'track_reactive', 'track_accel', 'vertical', 'switching', 'hold', 'placement', 'panic', 'flash', 'peek', 'spray', 'counterstrafe', 'tapmove', 'duel', 'longstrafe', 'nomouse', 'botcount'];
 SC.sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
 
 /* ================= OTURUM ================= */
@@ -730,7 +864,7 @@ function normOf(def, s, lvl) { const g = def.goal(lvl); const r = def.hi ? s / g
 function startScenario(id, o = {}) {
   const def = SCM[id]; if (!def) return;
   if (matchMedia('(pointer:coarse)').matches && !matchMedia('(pointer:fine)').matches && !TEST) { alertBox('Bu antrenman fare ve klavye ister. Bilgisayardan açınca tüm senaryolar çalışır.'); return; }
-  closeDetail();
+  closeDetail(); flashOv(0);
   clearEnv(); for (const f of FXL) scene.remove(f.m); FXL.length = 0;
   const lvl = o.lvl || scd(id).lvl;
   S = { id, def, lvl, t: 0, dur: o.dur ?? def.dur, score: 0, stat: '', hits: [], blockers: [], mdown: false, aimSpd: 0, mouseDelta: 0, move: def.move, bounds: def.bounds, baseSpread: def.baseSpread || 0, quiet: def.quiet, mult: o.mult || 1, o };
@@ -743,8 +877,8 @@ function startScenario(id, o = {}) {
 }
 function showBrief() {
   const def = S.def, g = G[S.def.id] || {}, dq = DQ ? `<div class="ct">GÜNLÜK ANTRENMAN · ${DQ.i + 1}/${DQ.list.length}</div>` : SENS ? `<div class="ct">SENS TESTİ · ${SENS.i + 1}/3</div>` : `<div class="ct">${esc(CATS[def.cat].n.toUpperCase())}${def.noLvl ? '' : ' · SEVİYE ' + S.lvl}</div>`;
-  const keysTxt = def.noMouse ? 'Fare kilitli · A / D: hareket · Sol tık: ateş' : def.move ? 'Fare: nişan · A / D: hareket · Sol tık: ateş' : def.fire === 'hold' ? 'Sol tıkı basılı tutarak takip et' : def.fire === 'auto' ? 'Sol tık basılı: otomatik ateş' : 'Sol tık: ateş';
-  ov(`<div class="ovb">${dq}<h2>${def.icon} ${esc(def.name)}</h2><p>${esc(def.short)}</p>${def.id === 'hold' || def.id === 'duel' ? '<p class="pbn" style="margin-top:8px">🎧 Kulaklık tak: ayak sesleri 3D, botun gerçek konumundan geliyor. Önde, arkada, sağda, solda ve duvar arkasında farklı duyulur.</p>' : ''}
+  const keysTxt = def.crouch ? 'Sol tık basılı: otomatik ateş · Ctrl veya C: eğil' : def.noMouse ? 'Fare kilitli · A / D: hareket · Sol tık: ateş' : def.move ? 'Fare: nişan · A / D: hareket · Sol tık: ateş' : def.fire === 'hold' ? 'Sol tıkı basılı tutarak takip et' : def.fire === 'auto' ? 'Sol tık basılı: otomatik ateş' : 'Sol tık: ateş';
+  ov(`<div class="ovb">${dq}<h2>${def.icon} ${esc(def.name)}</h2><p>${esc(def.short)}</p>${def.id === 'hold' || def.id === 'duel' || def.id === 'flash' ? '<p class="pbn" style="margin-top:8px">🎧 Kulaklık tak: ayak sesleri 3D, botun gerçek konumundan geliyor. Önde, arkada, sağda, solda ve duvar arkasında farklı duyulur.</p>' : ''}
   <div class="fb">${(g.odak || []).slice(0, 3).map(x => `<div>${esc(x)}</div>`).join('')}</div>
   <div class="acts"><button class="btn pri" data-a="go">🎯 Tıkla ve başla</button>${SENS ? '' : '<button class="btn" data-a="guide">📖 Rehberi oku</button>'}<button class="btn ghost" data-a="quit">Çık</button></div>
   <div class="keys">${keysTxt} · ESC: duraklat · Hassasiyet: ${f2(DB.set.sens * S.mult)} @ ${DB.set.dpi} DPI</div></div>`);
@@ -790,7 +924,7 @@ function finish() {
    <div class="fb">${r.fb.map(x => `<div class="${x[1] ? 'w' : ''}">${esc(x[0])}</div>`).join('')}</div>
    <div class="acts">${next}${DQ ? '<button class="btn" data-a="restart">Tekrar</button>' : ''}<button class="btn" data-a="guide">📖 Rehber</button><button class="btn ghost" data-a="quit">${DQ ? 'Günlüğü bırak' : 'Çık'}</button></div></div>`);
 }
-function exitGame() { if (document.pointerLockElement) document.exitPointerLock(); STATE = 'off'; clearTimeout(cueTO); $('#game').classList.remove('on'); ovOff(); clearEnv(); S = null; DQ = null; SENS = null; renderAll(); }
+function exitGame() { flashOv(0); if (document.pointerLockElement) document.exitPointerLock(); STATE = 'off'; clearTimeout(cueTO); $('#game').classList.remove('on'); ovOff(); clearEnv(); S = null; DQ = null; SENS = null; renderAll(); }
 
 $('#ov').addEventListener('click', e => {
   const a = e.target.closest('[data-a]'); if (!a) return; const k = a.dataset.a;
@@ -818,7 +952,7 @@ document.addEventListener('mousedown', e => {
   if (def.fire === 'tap') { if (S.cd > 0) return; S.cd = .09; const r = def.id === 'reaction' ? {} : fire(); def.shot && def.shot.call(def, S, r); }
 });
 document.addEventListener('mouseup', e => { if (e.button === 0 && S) S.mdown = false; });
-document.addEventListener('keydown', e => { if (STATE === 'run' || STATE === 'count') { keys[e.code] = true; if (['Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); } if (e.key === 'Escape') { if (STATE === 'brief' || STATE === 'done') exitGame(); else if ($('#detail').classList.contains('on')) closeDetail(); } });
+document.addEventListener('keydown', e => { if (STATE === 'run' || STATE === 'count') { keys[e.code] = true; if (['Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyC', 'ControlLeft', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); } if (e.key === 'Escape') { if (STATE === 'brief' || STATE === 'done') exitGame(); else if ($('#detail').classList.contains('on')) closeDetail(); } });
 document.addEventListener('keyup', e => { keys[e.code] = false; });
 window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 
@@ -833,7 +967,8 @@ function frame(now) {
     S.t += dt; S.cd = (S.cd || 0) - dt;
     const da = Math.hypot((yaw - prevY) * R2D, (pitch - prevP) * R2D); S.aimSpd = S.aimSpd * .5 + (da / Math.max(dt, .001)) * .5;
     if (S.move) moveUpdate(dt);
-    cam.position.set(P.x, 1.6, P.z);
+    if (S.def.crouch) S.crouch = approach(S.crouch || 0, keys.ControlLeft || keys.ControlRight || keys.KeyC ? 1 : 0, 7 * dt);
+    cam.position.set(P.x, 1.6 - (S.crouch || 0) * .42, P.z);
     S.def.update.call(S.def, S, dt);
     if (S.def.fire === 'auto' && S.mdown && STATE === 'run' && (S.cd || 0) <= 0) { S.cd = .1; S.def.autoFire.call(S.def, S); }
     S.mouseDelta = 0;
@@ -863,7 +998,7 @@ function catScores() {
 }
 function dailyPlan() {
   const di = dayIndex();
-  const list = [['reaction'], ['tapmove', 40], ['flick', 50], ['micro', 50], [['track_smooth', 'track_reactive', 'track_accel'][di % 3], 50], ['switching', 50], [['hold', 'placement', 'panic'][di % 3]], [['counterstrafe', 'duel', 'longstrafe', 'nomouse', 'doubletap'][di % 5], 50]];
+  const list = [['reaction'], ['tapmove', 40], ['flick', 50], ['micro', 50], [['track_smooth', 'track_reactive', 'track_accel', 'vertical'][di % 4], 50], ['switching', 50], [['hold', 'placement', 'panic'][di % 3]], [['counterstrafe', 'duel', 'longstrafe', 'nomouse', 'doubletap'][di % 5], 50], [['flash', 'peek', 'spray'][di % 3], 45]];
   const cs = catScores(); let weak = null, wv = 101; for (const c in cs) if (cs[c] != null && cs[c] < wv) { wv = cs[c]; weak = c; }
   if (weak) { const cand = SC.filter(s => s.cat === weak && !list.some(l => l[0] === s.id) && s.id !== 'botcount' && s.id !== 'reaction'); if (cand.length) list.push([cand[di % cand.length].id, 45, 'weak']); }
   return list;

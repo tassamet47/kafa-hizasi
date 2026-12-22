@@ -24,7 +24,9 @@ export const YT = {
   'ytnOtB_C8-U': 'Aim hakkında doğru bilinen yanlışlar',
   '5gSAdMTOB7o': 'Tutarsız aimden kurtulmak için 5 taktik',
   '-ylkZeNN79w': 'Isınma ile aim çalışması aynı şey değil',
-  'NS5h-oYGaiU': 'Aimini mahveden 5 alışkanlık'
+  'NS5h-oYGaiU': 'Aimini mahveden 5 alışkanlık',
+  'uTTaQduXg-I': 'Aimim neden gelişmiyor? (soru-cevap, counter flash)',
+  '2vMuMNgokkY': 'Performansında fark yaratacak 5 ipucu'
 };
 
 export const G = {
@@ -362,6 +364,91 @@ longstrafe: {
   oyun: 'Polygon\'da botu uzak mesafeye ayarla ve iki mermi iki mermi (burst) çalış. Sonra Deathmatch\'te uzak rakiplerde nişangahı hareketinle kafaya getirmeyi dene.',
   cue: ['Uzakta fareyle kovalama', 'Ters koy, yürü, dur, vur'],
   yt: ['s0fzsMdm9UE']
+},
+flash: {
+  ne: 'Valorant\'ta ölümlerin bir kısmı aimden değil, flaşı yüzüne yemekten gelir. Kör dodge\'lama (flash dodge), flaşın fırlatma sesini duyup patlamadan önce sırtını dönmek, patladıktan hemen sonra geri dönüp flaşla çıkan rakibe hazır olmaktır. Rakip flaşını attıktan sonra neredeyse her zaman hemen arkasından çıkar. Bu yüzden asıl beceri iki parçalı: zamanında arkanı dönmek ve zamanında geri dönmek. Kanalda buna "counter flash" yani rakibin flaş zamanlamasını okuyup ona göre hareket etmek de deniyor.',
+  nasil: [
+    'Kulaklık tak. Her turda karşında bir duvar köşesi var. Nişangahını köşenin kafa hizasına koy ve bekle.',
+    'Köşenin arkasından flaş fırlatıldığında bir vınlama sesi duyarsın. Ses 3D: hangi köşeden geldiğini kulaktan anlarsın.',
+    'Sesi duyar duymaz flaştan en az 90° uzağa dön. Flaş görüş alanının ortasına ne kadar yakın patlarsa o kadar uzun kör olursun; yan tarafta patlarsa yarım kör olursun.',
+    'Patlama sesini duyduğun an köşeye geri dön ve nişangahı kafa hizasına getir.',
+    'Rakip flaşın hemen arkasından köşeden çıkar. Seni vurmadan önce indir.',
+    'Bazı flaşlar "pop flash": çok kısa sürede patlar. Daha hızlı dönmen gerekir. Seviye arttıkça bunların oranı artar.'
+  ],
+  odak: [
+    'Sesi duyduğun an tepki: flaşı gözünle görmeyi bekleme.',
+    'Tam sırt: yarım dönüş yetmez, flaş en az 90° arkanda patlamalı.',
+    'Geri dönüşte nişangah doğrudan köşenin kafa hizasına gelsin. Rakibi arama, onun çıkacağı yeri bekle.'
+  ],
+  hata: [
+    'Flaşı görmek için bakmak: flaş zaten görüldüğünde kör eder.',
+    'Arkasını dönüp orada kalmak: rakip flaşla çıktığında sen hâlâ duvara bakıyorsun.',
+    'Flaş kaçırmak için sensi yükseltmek. Kanaldan: orta ve düşük sensle de flaş dodge\'lanır; yüksek sens sadece vurmanı zorlaştırır.'
+  ],
+  oyun: 'Rakipte flaşı olan bir karakter varsa (Phoenix, Skye, Breach, KAY/O, Yoru gibi) flaş geleceğini önceden tahmin et; takımından bilgi iste. Olası flaş yerlerinde açıya sırtın yarı dönük girebilir ya da flaş sesini bekleyip ondan sonra peek atabilirsin. Custom game\'de bir arkadaşına flaş attırıp dönme zamanlamasını çalış.',
+  cue: ['Sesi duy: sırtını dön', 'Patlama: geri dön', 'Köşenin kafa hizası'],
+  yt: ['uTTaQduXg-I', 'bSAYdsLLJ5A', '2vMuMNgokkY']
+},
+peek: {
+  ne: 'Gir-çık (jiggle peek), siperden çok kısa bir adımla çıkıp hemen geri girerek açıda kimin olduğunu görmektir. Rakip seni gördükten sonra tepki verip ateş etmesi 200-300 ms sürer. O süreden kısa görünürsen bilgiyi bedavaya alırsın. Kanalda açıkça söyleniyor: gir-çık bilgi içindir, rakibi vurmak için değil. Prefire denemek ya da iki açılı bir yere girmeden önce kim nerede görmek için kullanılır.',
+  nasil: [
+    'Her turda bir duvarın arkasındasın. Duvarın sağında, uzakta bir rakip açıyı tutuyor; nerede olduğunu bilmiyorsun.',
+    'D ile kısa bir adım atıp çık, rakibi gördüğün an A ile (ters tuş) geri gir.',
+    'Rakip seni belli bir süreden uzun görürse ateş eder. Bu süre seviye arttıkça kısalır.',
+    'Rakibi gördükten sonra siperine dönüp 0,35 saniye gizli kalırsan tur başarılı. Ne kadar kısa göründüysen o kadar puan.',
+    'İstersen ateş edip indirebilirsin, ama bu senaryonun amacı bilgi almak.'
+  ],
+  odak: [
+    'Çıkış mesafesi: açıyı görecek kadar çık, fazlası seni daha uzun gösterir.',
+    'Ters tuşla geri dönüş: tuşu bırakmak yetmez, karakter kayar.',
+    'Rakibin yerini aklında tut: sonraki gerçek peek\'te nişangahını oraya hazırlayacaksın.'
+  ],
+  hata: [
+    'Bilgi almak için çıkıp açıda durmak.',
+    'Hep aynı uzaklıkta ve aynı ritimde gir-çık yapmak: rakip zamanlamanı okur.',
+    'Anlık görüldükten sonra aynı yerden tekrar çıkmak. Kanaldan: rakip senin konumunu anlık görüntü olarak kaydeder; bir adım sağa ya da sola yer değiştir.',
+    'Vurmak için çıkıp ateş ettikten sonra geri kaçmak. Rakip nişangahını genelde duracağın yerin biraz gerisine koyar; peek attığın yöne devam et.'
+  ],
+  oyun: 'Deathmatch\'te köşelerde gir-çık yapıp rakibin seni vurup vuramadığına bak. Peek atarken duvara ne çok yakın ne de çok uzak dur: duvara yapışırsan rakibin ilk nişangah koyduğu yere çıkarsın, en arkaya yapışırsan rakip küçülür ve sen yavaş çıkarsın. Ortadan çık.',
+  cue: ['Kısa çık, ters tuşla gir', 'Gördün mü? Hemen geri', 'Gir-çık bilgi içindir'],
+  yt: ['tbG2-tgE-hE', 'Ok9IXtYV14c', 'LlUbV62W6wc']
+},
+spray: {
+  ne: 'Vandal ya da Phantom\'la sol tıkı basılı tuttuğunda ilk birkaç mermiden sonra namlu yukarı tırmanır, sonra sağa sola savrulur. Sprey kontrolü bu tepmeyi fareyi aşağı (ve gerekirse yana) çekerek dengelemektir. Ama kanalın altını çizdiği nokta şu: sprey kontrolü rakibi görünce Ctrl\'ye basıp taramak değildir. Sprey ancak ilk mermin rakibe isabet ettiyse, rakip çok yakındaysa ya da spreyin zaten rakibe denk geliyorsa mantıklıdır. Bu yüzden bu senaryo hem çekme tekniğini hem de "ilk mermi tuttu mu?" disiplinini ölçer.',
+  nasil: [
+    'Bot 6-14 metre uzakta. Önce nişangahı kafaya koy.',
+    'Sol tıkı basılı tut. Her mermide görüşün yukarı tırmanır; 9. mermiden sonra sağa sola savrulur.',
+    'Ateşle aynı anda fareyi sabit bir hızla aşağı çek, savrulmaya başlayınca ters yöne düzelt.',
+    'Ctrl ya da C ile eğilirsen tepme yaklaşık %30 azalır. İlk mermi tuttuktan sonra eğilmeyi dene.',
+    'Bıraktığında bot yer değiştirir. Her spreyin ilk 12 mermisi sayılır.'
+  ],
+  odak: [
+    'İlk mermi: kafada başlamayan sprey zaten kayıptır.',
+    'Çekme hızı: 3. mermiden itibaren tepme hızlanır, çekmeni de hızlandır.',
+    'Kısa sprey: 10-12 mermiden sonra bırak, toparla.'
+  ],
+  hata: [
+    'Rakibi görür görmez eğilip taramak (panik sprey).',
+    'Fareyi geç çekmeye başlamak: ilk 3-4 mermi kafanın üstünden geçer.',
+    'Uzaktaki rakibe (15 metre üstü) eğilip sprey atmak. Kanaldan: o mesafede sprey tutmaz ve yerinde durduğun için kolay hedef olursun.'
+  ],
+  oyun: 'Range\'de duvara 10-15 metreden sprey atıp mermi izlerine bak, deseni gör. Polygon\'da botu orta mesafeye koyup ilk mermi kafa, sonra eğilip çekerek sprey çalış. Maçta uzak rakibe tek tek ya da 2\'li burst at.',
+  cue: ['İlk mermi kafada', 'Ateşle birlikte aşağı çek', 'Kısa sprey, bırak, toparla'],
+  yt: ['0EuPP-zK0Pw', 'RhnwA5bKrdk', 's0fzsMdm9UE']
+},
+vertical: {
+  ne: 'Valorant\'ta rakipler sadece sağa sola hareket etmez: yüksek bir kutudan atlayan, ip ya da kalkan yükselticiyle havaya çıkan, yüksekten bıçakla düşen karakterler sürekli dikey hareket eder. Bu senaryo, kanaldaki Polygon rutininde geçen düşen hedefe dikey atış çalışmasının karşılığı. Nişangahını aşağı-yukarı takip ettirmeyi ve rakip yere inmeden onu vurmayı öğretir.',
+  nasil: [
+    'Rakipler ya arkadaki yüksek platformdan atlar ya da yerden havaya sıçrar.',
+    'Rakibin kafasını gözünle takip et, nişangahını düşüş hızıyla birlikte aşağı kaydır.',
+    'Havadayken vurursan ekstra puan alırsın. Yere indikten kısa süre sonra seni vurur.',
+    'Kafa tek mermi, gövde iki mermi.'
+  ],
+  odak: ['Dikey takip: rakip hızlandıkça (yerçekimi) sen de hızlan.', 'Önden flick atmak yerine hedefin hızına uy, sonra tıkla.'],
+  hata: ['Yere inmesini beklemek.', 'Havadaki rakibe önden flick atıp ıskalamak.'],
+  oyun: 'Polygon\'da yüksek bir yere çıkıp aşağıdaki botlara ateş et ya da bir arkadaşının Jett veya Raze ile havadan inişlerini Deathmatch\'te kolla. Rampa ve merdivenlerden inerken nişangahın aşağı yukarı nasıl hareket etmesi gerektiğini hisset.',
+  cue: ['Düşüşle birlikte aşağı', 'Havadayken vur'],
+  yt: ['3IvQ6EYdxV4', 'LyujIAuZnRo']
 },
 botcount: {
   ne: 'Kanaldaki ısınma rutini Polygon\'da hareket ederek zor bot yapmakla biter ve skor bir "ısındım mı?" göstergesi olarak kullanılır. Isınmamışken skor düşüktür, ısınınca kendi ortalamana çıkar. Bu senaryo benzer bir ölçüm: 30 bot sırayla belirir, hızlıca sağa sola kayar ve kısa sürede kaybolur. Kafa tek mermi, gövde iki mermi.',
