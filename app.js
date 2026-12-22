@@ -183,6 +183,8 @@ const P = { x: 0, z: 0, vx: 0, vz: 0 };
 const keys = {};
 const ray = new THREE.Raycaster();
 const V1 = new THREE.Vector3(), V2 = new THREE.Vector3(), V3 = new THREE.Vector3(), V4 = new THREE.Vector3(), V5 = new THREE.Vector3();
+const RUN = 5.4;             // Valorant: tüfekle koşu hızı (m/s). Bıçakla 6,75. Botlar bunu asla geçmez.
+const vcap = v => Math.min(RUN, v);
 const MOVE_OK = 1.7;           // bu hızın altında mermi isabetli
 const dirYP = (y, p, v = new THREE.Vector3()) => v.set(-Math.sin(y) * Math.cos(p), Math.sin(p), -Math.cos(y) * Math.cos(p));
 const aimDir = (v = new THREE.Vector3()) => dirYP(yaw, pitch, v);
@@ -210,7 +212,7 @@ function ball(yd, pd, dist, radD) {
 // Ateş: hareket hızına göre sapma + isteğe bağlı geri tepme
 function fire(extra = 0, ry = 0, rp = 0) {
   const s = spd(), moving = s > MOVE_OK;
-  const sp = (S.baseSpread || 0) + extra + (moving ? 1.6 + 4.4 * s / 6.75 : 0);
+  const sp = (S.baseSpread || 0) + extra + (moving ? 1.6 + 4.4 * s / RUN : 0);
   const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * sp;
   ray.set(cam.position, dirYP(yaw + (ry + Math.cos(a) * r) * D2R, pitch + (rp + Math.sin(a) * r) * D2R));
   const h = ray.intersectObjects(S.hits, false)[0];
@@ -226,8 +228,8 @@ function toast(t, c = '#fff') { const e = $('#toast'); e.innerHTML = t; e.style.
 function damage(b, part) { if (part === 'head') b.hp = 0; else b.hp -= part === 'leg' ? b.legD : b.bodyD; const k = b.hp <= 0; snd(part === 'head' ? 'head' : 'body'); hitMark(part === 'head'); if (k) { snd('kill'); pop(headPos(b, V1), DB.set.enemy, .2); } return k; }
 function hurt(b) { snd('enemy', 0, 1, b && b.g ? headPos(b, new THREE.Vector3()) : null); setTimeout(() => snd('hurt'), 60); const g = $('#game'); g.style.boxShadow = 'inset 0 0 120px rgba(255,40,40,.7)'; setTimeout(() => g.style.boxShadow = '', 260); }
 
-/* Hareket modeli: koşu 6,75 m/s, ters tuşla hızlı fren (counter-strafe) */
-function axis(v, i, dt) { const VM = 6.75; if (i) { const t = i * VM; const opp = v !== 0 && Math.sign(t) !== Math.sign(v); return approach(v, t, (opp ? 75 : 42) * dt); } return approach(v, 0, 24 * dt); }
+/* Hareket modeli: tüfekle koşu 5,4 m/s (Valorant), ters tuşla hızlı fren (counter-strafe) */
+function axis(v, i, dt) { const VM = RUN; if (i) { const t = i * VM; const opp = v !== 0 && Math.sign(t) !== Math.sign(v); return approach(v, t, (opp ? 75 : 42) * dt); } return approach(v, 0, 24 * dt); }
 function moveUpdate(dt) {
   const ix = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
   const iz = S.move === 'xz' ? (keys.KeyS ? 1 : 0) - (keys.KeyW ? 1 : 0) : 0;
@@ -369,16 +371,16 @@ const SC = [
   icon: { smooth: '〰️', reactive: '🔀', accel: '🛑' }[kind],
   short: { smooth: 'Yumuşak hızlanıp yavaşlayan botun kafasında kal. Kol gevşek, önce kol sonra bilek.', reactive: 'Bot aniden yön değiştirir. Tahmin etme, gör ve dön.', accel: 'Bot gerçek bir oyuncu gibi hızlanır, yavaşlar, durur. Durduğu an kafada ol.' }[kind],
   len: '60 sn', dur: 60, fire: 'hold', hi: true, unit: '%',
-  goal: () => ({ smooth: 55, reactive: 45, accel: 50 }[kind]),
+  goal: () => ({ smooth: 55, reactive: 42, accel: 42 }[kind]),
   init(S) {
     const L = S.lvl; S.d = { on: 0, tot: 0, held: 0, behind: 0, ahead: 0, stopOn: 0, stopT: 0 };
-    S.dist = 14 - L * .4; S.vmax = { smooth: 2.2 + .35 * L, reactive: 2.6 + .32 * L, accel: 3.4 + .3 * L }[kind];
+    S.dist = 12 - L * .3; S.vmax = vcap({ smooth: 2.2 + .32 * L, reactive: 1.7 + .22 * L, accel: 2.8 + .26 * L }[kind]);
     S.b = makeBot(0, -S.dist); addHits(S.b.parts); S.b.v = 0; S.tv = S.vmax * .6; S.tim = 0; S.ph = 'run'; S.dir = 1; lookAt(headPos(S.b, V1));
   },
   update(S, dt) {
     const b = S.b, L = S.lvl, lim = 6; S.tim -= dt;
     if (kind === 'smooth') { if (S.tim <= 0) { S.tim = rnd(.6, 1.6); S.tv = (Math.random() < .5 ? -1 : 1) * rnd(.4, 1) * S.vmax; } if (b.x > lim) S.tv = -Math.abs(S.tv); if (b.x < -lim) S.tv = Math.abs(S.tv); b.v = approach(b.v, S.tv, 4.5 * dt); }
-    else if (kind === 'reactive') { if (S.tim <= 0) { S.tim = rnd(.22, .95); S.dir *= -1; } if (b.x > lim) S.dir = -1; if (b.x < -lim) S.dir = 1; b.v = S.dir * S.vmax; }
+    else if (kind === 'reactive') { if (S.tim <= 0) { S.tim = rnd(.5 - .025 * L, 1.3 - .05 * L); S.dir *= -1; } if (b.x > lim) S.dir = -1; if (b.x < -lim) S.dir = 1; b.v = approach(b.v, S.dir * S.vmax, (32 + 2 * L) * dt); }
     else { if (S.tim <= 0) { if (S.ph === 'run') { S.ph = 'brake'; } else if (S.ph === 'stop') { S.ph = 'run'; S.tim = rnd(.35, .95); if (Math.random() < .72) S.dir *= -1; } }
       if (b.x > lim) S.dir = -1; if (b.x < -lim) S.dir = 1;
       if (S.ph === 'run') b.v = approach(b.v, S.dir * S.vmax, 20 * dt); else if (S.ph === 'brake') { b.v = approach(b.v, 0, 28 * dt); if (b.v === 0) { S.ph = 'stop'; S.tim = rnd(.12, .45); } } }
@@ -485,7 +487,7 @@ const SC = [
     const w = box(22, 5, .6, e + s * 11, 2.5, -D); S.blockers.push(w); w.userData = { part: 'wall' }; S.hits.push(w);
     box(40, 6, .6, 0, 3, -D - 7, MAT.dark);
     if (up) box(14, up, 1.6, e - s * 1, up / 2, -D - 1.3, MAT.crate);
-    const sp = typ === 'walk' ? 2.3 : 5.2 + .2 * L; const pre = rnd(1.6, 3.2);
+    const sp = typ === 'walk' ? 2.3 : RUN; const pre = rnd(1.6, 3.2);
     const x0 = typ === 'walk' ? e + s * 1.6 : e + s * (1 + sp * pre);
     const b = makeBot(x0, -D - 1.3, up); placeBot(b); addHits(b.parts);
     S.R = { b, s, e, D, typ, up, sp, t: 0, start: typ === 'walk' ? pre - .7 : 0, seen: null, done: false, dir: -s, stepT: 0, jigBack: false, shots: 0, stopT: null };
@@ -661,7 +663,7 @@ const SC = [
   spawn(S) { const b = makeBot(rnd(-4, 4), -(11 + .5 * S.lvl)); b.ph = 'move'; b.pt = rnd(.45, 1.1); b.dir = Math.random() < .5 ? -1 : 1; b.v = 0; b.hp = 100; addHits(b.parts); b.ring = new THREE.Mesh(GEO.ring, MAT.ringY); b.ring.position.y = 1.62; b.ring.visible = false; b.ring.renderOrder = 9; b.g.add(b.ring); S.b = b; },
   update(S, dt) {
     const b = S.b; if (!b) return; b.pt -= dt;
-    if (b.ph === 'move') { b.v = approach(b.v, b.dir * (4.5 + .15 * S.lvl), 22 * dt); if (Math.abs(b.x) > 5) b.dir = -Math.sign(b.x); if (b.pt <= 0) { b.ph = 'aim'; b.pt = .6 - .03 * S.lvl; b.ring.material = MAT.ringY; b.ring.visible = true; } }
+    if (b.ph === 'move') { b.v = approach(b.v, b.dir * vcap(4.2 + .13 * S.lvl), 22 * dt); if (Math.abs(b.x) > 5) b.dir = -Math.sign(b.x); if (b.pt <= 0) { b.ph = 'aim'; b.pt = .6 - .03 * S.lvl; b.ring.material = MAT.ringY; b.ring.visible = true; } }
     else { b.v = approach(b.v, 0, 30 * dt); }
     if (b.ph === 'aim' && b.pt <= 0) { b.ring.material = MAT.ringR; b.ph = 'rec'; b.pt = .5; if (spd() < 2.2) { S.d.taken++; hurt(b); toast('Durdun, vuruldun', '#ff6b6b'); } else { S.d.dodged++; snd('enemy', 0, .6, headPos(b, new THREE.Vector3())); toast('Kaçtın ✓ şimdi senin sıran', '#c8ff3a'); } setTimeout(() => { if (b.ring) b.ring.visible = false; }, 140); }
     if (b.ph === 'rec' && b.pt <= 0) { b.ph = 'move'; b.pt = rnd(.45, 1.1); b.dir = Math.random() < .55 ? -b.dir : b.dir; }
@@ -714,7 +716,7 @@ const SC = [
   update(S, dt) {
     const b = S.b;
     if (!b) { S.wait -= dt; if (S.wait <= 0) { if (S.n >= 30) return finish(); S.n++; const yd = rnd(-38, 38), dist = rnd(8, 20); const nb = makeBot(-Math.sin(yd * D2R) * dist, -Math.cos(yd * D2R) * dist); nb.born = S.t; nb.dir = Math.random() < .5 ? -1 : 1; nb.v = 0; nb.tim = rnd(.2, .5); addHits(nb.parts); S.b = nb; } S.hudTime = S.n + '/30'; return; }
-    b.tim -= dt; if (b.tim <= 0) { b.dir *= -1; b.tim = rnd(.2, .55); } b.v = approach(b.v, b.dir * (4 + .15 * S.lvl), 24 * dt); b.x += b.v * dt; placeBot(b);
+    b.tim -= dt; if (b.tim <= 0) { b.dir *= -1; b.tim = rnd(.2, .55); } b.v = approach(b.v, b.dir * vcap(4 + .14 * S.lvl), 24 * dt); b.x += b.v * dt; placeBot(b);
     if (S.t - b.born > 1.6 - .05 * S.lvl) { rmTarget(b); S.b = null; S.wait = .25; }
   },
   shot(S, r) { S.d.shots++; if (r.moving) S.d.mv++; const b = S.b; if (b && r.h && r.h.t === b && damage(b, r.h.part)) { rmTarget(b); S.b = null; S.wait = .25; S.d.kills++; S.score = S.d.kills; } S.stat = S.d.kills + ' kill'; },
