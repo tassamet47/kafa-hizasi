@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import * as THREE from 'three'; import { Gorsel, TEL } from './gorsel.js?v=1';
 import { G, YT, RULES } from './guides.js?v=3';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
@@ -36,6 +36,10 @@ const cvs = $('#gl');
 const renderer = new THREE.WebGLRenderer({ canvas: cvs, antialias: true, powerPreference: 'high-performance' });
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene();
+// ortak ışık hattı: parıltı, köşe gölgesi, renk; telefonda hafif kademe
+const gor = new Gorsel(renderer, 1); Object.assign(gor.a, { ao: .8, aoR: .5, bloom: .5, esik: .8, poz: 1.08, doy: 1.05, kon: 0, kar: .04, dipK: 0, tepeK: 0, duz: 1 }); const gorBoy = new THREE.Vector2(); let gorK = -1;
+function cizim() { renderer.getDrawingBufferSize(gorBoy); const k = TEL ? 1 : 2; if (gorBoy.x !== gor.w || gorBoy.y !== gor.h || k !== gorK) { gorK = k; gor.kal = k; gor.boyut(gorBoy.x, gorBoy.y); } gor.ciz(scene, cam, null); }
+
 scene.background = new THREE.Color('#0c1117');
 scene.fog = new THREE.Fog('#0c1117', 50, 95);
 const cam = new THREE.PerspectiveCamera(70, 1, 0.05, 220); cam.rotation.order = 'YXZ';
@@ -1094,7 +1098,7 @@ function frame(now) {
   prevY = yaw; prevP = pitch;
   if (S) { camSync(); updListener(); if (STATE === 'run') { $('#hTime').textContent = S.hudTime || (S.dur ? fmtT(Math.max(0, S.dur - S.t)) : ''); const sc = S.def.unit === '%' ? '%' + f1(S.score) : S.score; $('#hScore').textContent = sc; $('#hStat').textContent = S.stat || ''; } }
   fxUpdate(dt);
-  renderer.render(scene, cam);
+  cizim();
 }
 function camSync() { cam.rotation.set(pitch + KP(), yaw + KY(), 0); cam.updateMatrixWorld(); }
 function tick(dt) {
