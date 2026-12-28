@@ -1042,6 +1042,7 @@ function finish() {
   const est1 = rankEst(), dz = est0.z != null && est1.z != null ? est1.z - est0.z : null;
   const trend = prevAvg != null && prevAvg !== 0 ? (def.hi ? (score - prevAvg) / Math.abs(prevAvg) : (prevAvg - score) / prevAvg) : null;
   if (DB.today.sec > 1800) r.fb.push(['Bugün ' + Math.round(DB.today.sec / 60) + ' dakikadır çalışıyorsun. Araştırmalar kısa ve her güne yayılmış antrenmanın, tek seferde uzun antrenmandan daha kalıcı olduğunu gösteriyor. Yarın devam et.', 1]);
+  dispatchEvent(new CustomEvent('il',{detail:{sen:1,sure:Math.round(S.t),gec:pass&&!def.noLvl?1:0,rekor:isPB&&prevBest!=null?1:0,_sv:d.lvl,_bit:1}}));
   if (DQ) { DQ.res.push({ id: def.id, s: score, unit: def.unit, n }); if (!DB.daily.done.includes(def.id)) DB.daily.done.push(def.id); }
   save();
   const goalTxt = def.noLvl ? 'Hedef: ' + g + ' ' + def.unit + ' altı' : 'Seviye ' + lvl + ' (' + lvRank(lvl) + ') hedefi: ' + (def.unit === '%' ? '%' + f1(g) : g + ' ' + def.unit);
@@ -1146,7 +1147,7 @@ function startDaily() {
   startScenario(DQ.list[DQ.i], { dur: DQ.durs[DQ.i] });
 }
 function dailyDone() {
-  const t = dayStr(); if (!DB.daily.days.includes(t)) DB.daily.days.push(t); DB.daily.days = DB.daily.days.slice(-120); save();
+  const t = dayStr(); if (!DB.daily.days.includes(t)) DB.daily.days.push(t); DB.daily.days = DB.daily.days.slice(-120); save(); dispatchEvent(new CustomEvent('il',{detail:{plan:1}}));
   const st = streak();
   ov(`<div class="ovb"><div class="ct">GÜNLÜK ANTRENMAN TAMAM</div><h2>🔥 ${st} günlük seri</h2><p>Şimdi Valorant'ı aç ve sırayla 3 Deathmatch, 3 TDM gir. Aim trainer kası öğretir, oyun aktarır. Su içmeyi unutma.</p>
    <div class="rows">${DQ.res.map(r => `<div><b>${r.unit === '%' ? '%' + f1(r.s) : r.s}</b><span>${esc(SCM[r.id].name)}</span></div>`).join('')}</div>
