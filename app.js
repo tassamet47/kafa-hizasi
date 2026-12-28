@@ -1,4 +1,4 @@
-import * as THREE from 'three'; import { Gorsel, TEL } from './gorsel.js?v=1';
+import * as THREE from 'three'; import { Gorsel, TEL } from './gorsel.js?v=2';
 import { G, YT, RULES } from './guides.js?v=3';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
