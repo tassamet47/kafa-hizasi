@@ -177,7 +177,7 @@ function sizeXH() { const c = $('#xh'), d = window.devicePixelRatio || 1; c.widt
 /* ================= OYUN DURUMU ================= */
 const fx = document.createElement('canvas'); fx.id = 'fx'; fx.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none'; $('#game').insertBefore(fx, $('#xh'));
 const fxc = fx.getContext('2d');
-const flashEl = document.createElement('div'); flashEl.style.cssText = 'position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:5'; $('#game').appendChild(flashEl);
+const flashEl = document.createElement('div'); flashEl.style.cssText = 'position:absolute;inset:0;background:#8d949b;opacity:0;pointer-events:none;z-index:5'; $('#game').appendChild(flashEl);
 function flashOv(o) { flashEl.style.opacity = o; }
 let S = null, yaw = 0, pitch = 0, STATE = 'off';
 const P = { x: 0, z: 0, vx: 0, vz: 0 };
