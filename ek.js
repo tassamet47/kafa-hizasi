@@ -1,5 +1,5 @@
 // Kafa Hizası: günlük görevler, başarımlar, bilgi kartı albümü, istatistik, kayıt taşıma, erişilebilirlik. Site 'il' olayı gönderir, burası sayar.
-import * as I from './ilerleme.js?v=11';
+import * as I from './ilerleme.js?v=12';
 let birik = 0;
 addEventListener('il', e => { const d = e.detail; for (const k in d) if (k === '_bit') { birik += d[k]; if (birik >= .99) { birik = 0; var bit = 1; } } else k[0] === '_' ? I.enc(k.slice(1), d[k]) : I.say(k, d[k]); if (bit) I.oyna(0); });
 I.kur({ ad: 'kafa-hizasi', sade: 1, kayit: ["kafahizasi:v1"], font: "system-ui", renk: {"z": "#121821", "k": "#1b2431", "dk": "#2a3646", "y": "#E8EEF4", "s": "#a3b0bf", "v": "#C8FF3A", "vy": "#0A0E13", "yr": "#C8FF3A"}, para: { ad: '', ver() { } }, adi: { gorev: 'Görevler', hediye: 'Günün kartı' },
