@@ -1,4 +1,4 @@
-import * as THREE from 'three'; import { Gorsel, TEL } from './gorsel.js?v=2';
+import * as THREE from 'three'; import { Gorsel, TEL, TELK, telKademe } from './gorsel.js?v=3';
 import { G, YT, RULES } from './guides.js?v=3';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
@@ -37,8 +37,8 @@ const renderer = new THREE.WebGLRenderer({ canvas: cvs, antialias: true, powerPr
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene();
 // ortak ışık hattı: parıltı, köşe gölgesi, renk; telefonda hafif kademe
-const gor = new Gorsel(renderer, 1); Object.assign(gor.a, { ao: .8, aoR: .5, bloom: .5, esik: .8, poz: 1.08, doy: 1.05, kon: 0, kar: .04, dipK: 0, tepeK: 0, duz: 1 }); const gorBoy = new THREE.Vector2(); let gorK = -1;
-function cizim() { renderer.getDrawingBufferSize(gorBoy); const k = TEL ? 1 : 2; if (gorBoy.x !== gor.w || gorBoy.y !== gor.h || k !== gorK) { gorK = k; gor.kal = k; gor.boyut(gorBoy.x, gorBoy.y); } gor.ciz(scene, cam, null); }
+const gor = new Gorsel(renderer, 1); Object.assign(gor.a, { ao: .8, aoR: .5, bloom: .5, esik: .8, poz: 1.08, doy: 1.05, kon: 0, kar: .04, dipK: 0, tepeK: 0, duz: 1 }); const gorBoy = new THREE.Vector2(); let gorK = -1, tk = null; const telBas = () => { if (TEL && !tk) { tk = telKademe(() => resize(), 'kafa'); if (tk.k) resize(); } };
+function cizim() { renderer.getDrawingBufferSize(gorBoy); const k = TEL ? TELK[tk?.k || 0][0] : 2; if (gorBoy.x !== gor.w || gorBoy.y !== gor.h || k !== gorK) { gorK = k; gor.kal = k; gor.boyut(gorBoy.x, gorBoy.y); } gor.ciz(scene, cam, null); }
 
 scene.background = new THREE.Color('#0c1117');
 scene.fog = new THREE.Fog('#0c1117', 50, 95);
@@ -1092,8 +1092,8 @@ window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; }
 let prevY = 0, prevP = 0;
 function frame(now) {
   requestAnimationFrame(frame);
-  const dt = Math.min(.05, (now - lastT) / 1000 || 0); lastT = now;
-  if (!$('#game').classList.contains('on')) return;
+  const ms = now - lastT, dt = Math.min(.05, ms / 1000 || 0); lastT = now;
+  if (!$('#game').classList.contains('on')) return; if (TEL) { telBas(); tk(ms); }
   fxc.clearRect(0, 0, fx.width, fx.height);
   if (S && STATE === 'run') { tick(dt); if (S && STATE === 'run' && S.def.draw) S.def.draw.call(S.def, S, dt); }
   prevY = yaw; prevP = pitch;
@@ -1119,7 +1119,7 @@ function tick(dt) {
 }
 const fmtT = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 function resize() {
-  const w = innerWidth, h = innerHeight; renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1) * DB.set.q); renderer.setSize(w, h, false);
+  const w = innerWidth, h = innerHeight; renderer.setPixelRatio(Math.min(TEL ? TELK[tk?.k || 0][1] : 2, window.devicePixelRatio || 1) * DB.set.q); renderer.setSize(w, h, false);
   cam.aspect = w / h; cam.fov = 2 * Math.atan(Math.tan(103 / 2 * D2R) / cam.aspect) * R2D; cam.updateProjectionMatrix();
   const d = window.devicePixelRatio || 1; fx.width = w * d; fx.height = h * d;
 }
